@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:society_management_app/core/constants/app_constants.dart';
 import 'package:society_management_app/main.dart';
+import 'package:society_management_app/screens/auth/language_selection_screen.dart';
 import 'package:society_management_app/screens/auth/login_screen.dart';
 import 'package:society_management_app/screens/auth/welcome_screen.dart';
 import 'package:society_management_app/services/ai_service.dart';
@@ -10,7 +11,8 @@ import 'package:society_management_app/services/society_state.dart';
 import 'package:society_management_app/services/state_scope.dart';
 
 void main() {
-  testWidgets('Splash navigates to Welcome and Login validates inputs', (tester) async {
+  testWidgets('Splash -> Welcome -> Login -> Language Selection -> Resident Dashboard',
+      (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -34,7 +36,7 @@ void main() {
     await tester.pump();
     expect(find.text('Email address is required'), findsOneWidget);
 
-    // Demo Resident quick autofill and sign in
+    // Demo Resident quick autofill and sign in -> should open Language Selection
     await tester.ensureVisible(find.text('Demo Resident'));
     await tester.tap(find.text('Demo Resident'));
     await tester.pump();
@@ -43,7 +45,16 @@ void main() {
     await tester.tap(find.text('Sign In as Resident'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Society Announcements'), findsOneWidget);
+    expect(find.byType(LanguageSelectionScreen), findsOneWidget);
+    expect(find.text('What language do you prefer?'), findsOneWidget);
+
+    // Choose Hindi and continue
+    await tester.tap(find.text('हिन्दी'));
+    await tester.pump();
+    await tester.tap(find.text('Continue in Hindi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('सोसाइटी सूचनाएं'), findsOneWidget);
 
     // Navigate to AI Hub tab
     await tester.tap(find.text('AI Hub'));
@@ -51,7 +62,8 @@ void main() {
     expect(find.text('AI Society Assistant'), findsOneWidget);
   });
 
-  testWidgets('Committee dashboard renders analytics and operations tabs', (tester) async {
+  testWidgets('Committee login -> Language Selection -> Analytics & Operations tabs',
+      (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -71,6 +83,10 @@ void main() {
     await tester.pump();
     await tester.ensureVisible(find.text('Sign In as Committee Member'));
     await tester.tap(find.text('Sign In as Committee Member'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LanguageSelectionScreen), findsOneWidget);
+    await tester.tap(find.text('Continue in English'));
     await tester.pumpAndSettle();
 
     expect(find.text('Committee Console'), findsOneWidget);

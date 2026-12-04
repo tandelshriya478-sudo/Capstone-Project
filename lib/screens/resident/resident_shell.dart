@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../services/state_scope.dart';
 import '../shared/emergency_contacts_screen.dart';
 import '../shared/profile_screen.dart';
 import 'ai_assistant_screen.dart';
@@ -28,6 +29,7 @@ class _ResidentShellState extends State<ResidentShell> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = StateScope.of(context).strings;
     final screens = [
       ResidentHomeScreen(onSwitchTab: (i) => setState(() => _tabIndex = i)),
       const ResidentComplaintsScreen(),
@@ -64,31 +66,31 @@ class _ResidentShellState extends State<ResidentShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: strings.homeTab,
           ),
           NavigationDestination(
-            icon: Icon(Icons.report_problem_outlined),
-            selectedIcon: Icon(Icons.report_problem_rounded),
-            label: 'Complaints',
+            icon: const Icon(Icons.report_problem_outlined),
+            selectedIcon: const Icon(Icons.report_problem_rounded),
+            label: strings.complaintsTab,
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.smart_toy_outlined),
             selectedIcon: Icon(Icons.smart_toy_rounded),
             label: 'AI Hub',
           ),
           NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined),
-            selectedIcon: Icon(Icons.grid_view_rounded),
-            label: 'Services',
+            icon: const Icon(Icons.grid_view_outlined),
+            selectedIcon: const Icon(Icons.grid_view_rounded),
+            label: strings.servicesTab,
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profile',
+            icon: const Icon(Icons.person_outline_rounded),
+            selectedIcon: const Icon(Icons.person_rounded),
+            label: strings.profileTab,
           ),
         ],
       ),

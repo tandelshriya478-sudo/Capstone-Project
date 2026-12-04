@@ -5,9 +5,8 @@ import '../../core/utils/formatters.dart';
 import '../../data/dummy_data.dart';
 import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
-import '../committee/committee_shell.dart';
-import '../resident/resident_shell.dart';
 import 'forgot_password_screen.dart';
+import 'language_selection_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -51,13 +50,8 @@ class _LoginScreenState extends State<LoginScreen> {
       role: _selectedRole,
     );
 
-    final Widget destination = _selectedRole == UserRole.committee
-        ? const CommitteeShell()
-        : const ResidentShell();
-
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => destination),
-      (route) => false,
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const LanguageSelectionScreen()),
     );
   }
 

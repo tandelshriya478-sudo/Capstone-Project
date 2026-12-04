@@ -3,6 +3,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
+import '../auth/language_selection_screen.dart';
 import '../auth/welcome_screen.dart';
 import '../committee/committee_shell.dart';
 import '../resident/resident_shell.dart';
@@ -85,6 +86,65 @@ class ProfileScreen extends StatelessWidget {
               _infoRow(Icons.phone_outlined, 'Phone', user?.phone ?? '-'),
               if (user?.designation != null)
                 _infoRow(Icons.verified_user_outlined, 'Designation', user!.designation!),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        AppCard(
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.skySoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.translate_rounded,
+                  color: AppTheme.navyPrimary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Preferred Language',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${state.selectedLanguage.nativeName} (${state.selectedLanguage.englishName})',
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.navyPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const LanguageSelectionScreen(isSettingsMode: true),
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  minimumSize: Size.zero,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                child: const Text('Change'),
+              ),
             ],
           ),
         ),

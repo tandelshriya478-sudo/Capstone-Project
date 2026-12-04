@@ -4,8 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
-import '../committee/committee_shell.dart';
-import '../resident/resident_shell.dart';
+import 'language_selection_screen.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -57,13 +56,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
 
-    final dest = _role == UserRole.committee
-        ? const CommitteeShell()
-        : const ResidentShell();
-
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => dest),
-      (route) => false,
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const LanguageSelectionScreen()),
     );
   }
 

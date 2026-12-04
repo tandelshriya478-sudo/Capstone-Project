@@ -22,6 +22,7 @@ class ResidentHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final strings = state.strings;
     final user = state.currentUser;
     final pendingDue = state.currentResidentPendingAmount;
     final myFlat = user?.flatNumber ?? 'A-402';
@@ -53,7 +54,7 @@ class ResidentHomeScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Hello, ${user?.name.split(' ').first ?? 'Resident'}',
+                          '${strings.hello}, ${user?.name.split(' ').first ?? 'Resident'}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 21,
@@ -176,7 +177,7 @@ class ResidentHomeScreen extends StatelessWidget {
 
         // Quick Services Strip
         SectionHeader(
-          title: 'Quick Access',
+          title: strings.quickAccessTitle,
           actionLabel: 'View All',
           onAction: () => onSwitchTab(3),
         ),
@@ -205,7 +206,7 @@ class ResidentHomeScreen extends StatelessWidget {
 
         // Announcements
         SectionHeader(
-          title: 'Society Announcements',
+          title: strings.announcementsTitle,
           actionLabel: 'See All',
           onAction: () {
             Navigator.of(context).push(

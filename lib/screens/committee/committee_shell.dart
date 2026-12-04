@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../services/state_scope.dart';
 import '../resident/ai_document_search_screen.dart';
 import '../shared/emergency_contacts_screen.dart';
 import '../shared/profile_screen.dart';
@@ -27,6 +28,7 @@ class _CommitteeShellState extends State<CommitteeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = StateScope.of(context).strings;
     final screens = [
       CommitteeHomeScreen(onSwitchTab: (i) => setState(() => _tabIndex = i)),
       const CommitteeComplaintsScreen(),
@@ -63,31 +65,31 @@ class _CommitteeShellState extends State<CommitteeShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard_rounded),
-            label: 'Overview',
+            icon: const Icon(Icons.dashboard_outlined),
+            selectedIcon: const Icon(Icons.dashboard_rounded),
+            label: strings.overviewTab,
           ),
           NavigationDestination(
-            icon: Icon(Icons.assignment_late_outlined),
-            selectedIcon: Icon(Icons.assignment_late_rounded),
-            label: 'Complaints',
+            icon: const Icon(Icons.assignment_late_outlined),
+            selectedIcon: const Icon(Icons.assignment_late_rounded),
+            label: strings.complaintsTab,
           ),
           NavigationDestination(
-            icon: Icon(Icons.tune_outlined),
-            selectedIcon: Icon(Icons.tune_rounded),
-            label: 'Operations',
+            icon: const Icon(Icons.tune_outlined),
+            selectedIcon: const Icon(Icons.tune_rounded),
+            label: strings.operationsTab,
           ),
           NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart_rounded),
-            label: 'Analytics',
+            icon: const Icon(Icons.bar_chart_outlined),
+            selectedIcon: const Icon(Icons.bar_chart_rounded),
+            label: strings.analyticsTab,
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profile',
+            icon: const Icon(Icons.person_outline_rounded),
+            selectedIcon: const Icon(Icons.person_rounded),
+            label: strings.profileTab,
           ),
         ],
       ),

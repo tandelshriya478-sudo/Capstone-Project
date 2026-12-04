@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../core/constants/app_constants.dart';
+import '../core/localization/app_strings.dart';
 import '../data/dummy_data.dart';
 import '../models/account_model.dart';
 import '../models/announcement_model.dart';
@@ -22,6 +23,7 @@ import 'ai_service.dart';
 /// without rewriting UI screens.
 class SocietyState extends ChangeNotifier {
   UserModel? _currentUser;
+  AppLanguage _selectedLanguage = AppLanguage.english;
 
   late List<AnnouncementModel> _announcements;
   late List<SocietyDocumentModel> _documents;
@@ -57,6 +59,14 @@ class SocietyState extends ChangeNotifier {
   UserModel? get currentUser => _currentUser;
   bool get isAuthenticated => _currentUser != null;
   bool get isCommittee => _currentUser?.role == UserRole.committee;
+  AppLanguage get selectedLanguage => _selectedLanguage;
+  AppStrings get strings => AppStrings(_selectedLanguage);
+
+  void setLanguage(AppLanguage language) {
+    if (_selectedLanguage == language) return;
+    _selectedLanguage = language;
+    notifyListeners();
+  }
 
   List<AnnouncementModel> get announcements => List.unmodifiable(_announcements);
   List<SocietyDocumentModel> get documents => List.unmodifiable(_documents);
