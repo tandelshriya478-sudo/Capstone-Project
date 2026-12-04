@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/domestic_worker_model.dart';
@@ -19,6 +20,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final canManage = widget.allowManagement || state.isCommittee;
 
     final list = state.domesticWorkers.where((w) {
@@ -30,11 +32,11 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Domestic Workers & Passes')),
+      appBar: AppBar(title: Text(s.tr('domestic_workers_passes'))),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showRegisterWorkerModal(context),
+        onPressed: () => _showRegisterWorkerModal(context, s),
         icon: const Icon(Icons.person_add_rounded),
-        label: const Text('Register Worker'),
+        label: Text(s.tr('register_worker')),
       ),
       body: Column(
         children: [
@@ -42,18 +44,18 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: TextField(
               onChanged: (v) => setState(() => _search = v),
-              decoration: const InputDecoration(
-                hintText: 'Search by name, role (maid, cook), or Pass ID...',
-                prefixIcon: Icon(Icons.search_rounded),
+              decoration: InputDecoration(
+                hintText: s.tr('search_worker_hint'),
+                prefixIcon: const Icon(Icons.search_rounded),
               ),
             ),
           ),
           Expanded(
             child: list.isEmpty
-                ? const EmptyStateView(
+                ? EmptyStateView(
                     icon: Icons.badge_outlined,
-                    title: 'No Domestic Workers',
-                    subtitle: 'Register a maid, cook, or driver to issue a gate pass.',
+                    title: s.tr('no_domestic_workers'),
+                    subtitle: s.tr('register_worker_sub'),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 90),
@@ -62,7 +64,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                     itemBuilder: (_, idx) {
                       final w = list[idx];
                       return AppCard(
-                        onTap: () => _showWorkerLogsSheet(context, w),
+                        onTap: () => _showWorkerLogsSheet(context, w, s),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -82,7 +84,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '${w.name} • ${w.serviceType}',
+                                        '${w.name} • ${s.term(w.serviceType)}',
                                         style: const TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
@@ -90,7 +92,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                         ),
                                       ),
                                       Text(
-                                        '${w.passId} • ${w.idProofType}',
+                                        '${w.passId} • ${s.term(w.idProofType)}',
                                         style: const TextStyle(
                                           fontSize: 12,
                                           color: AppTheme.textSecondary,
@@ -100,7 +102,9 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                   ),
                                 ),
                                 StatusBadge(
-                                  label: w.isInsidePremises ? 'Inside' : 'Outside',
+                                  label: w.isInsidePremises
+                                      ? s.tr('inside')
+                                      : s.tr('outside'),
                                   textColor: w.isInsidePremises
                                       ? AppTheme.success
                                       : AppTheme.textMuted,
@@ -116,7 +120,9 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                               runSpacing: 6,
                               children: [
                                 StatusBadge(
-                                  label: w.isVerified ? 'Verified Pass' : 'Pending Verification',
+                                  label: w.isVerified
+                                      ? s.tr('verified_pass')
+                                      : s.tr('pending_verification'),
                                   textColor: w.isVerified
                                       ? AppTheme.skySecondary
                                       : AppTheme.warning,
@@ -128,7 +134,8 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                       : Icons.hourglass_top_rounded,
                                 ),
                                 StatusBadge(
-                                  label: 'Flats: ${w.assignedFlats.join(', ')}',
+                                  label:
+                                      '${s.tr('flats_prefix')}: ${w.assignedFlats.join(', ')}',
                                   textColor: AppTheme.navyPrimary,
                                   bgColor: AppTheme.scaffoldBg,
                                 ),
@@ -138,7 +145,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                             Row(
                               children: [
                                 Text(
-                                  'Shift: ${w.shiftTiming}',
+                                  '${s.tr('shift_prefix')}: ${w.shiftTiming}',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: AppTheme.textMuted,
@@ -153,8 +160,8 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                       SnackBar(
                                         content: Text(
                                           w.isInsidePremises
-                                              ? '${w.name} checked OUT at Main Gate'
-                                              : '${w.name} checked IN at Main Gate',
+                                              ? '${w.name} ${s.tr('checked_out')}'
+                                              : '${w.name} ${s.tr('checked_in')}',
                                         ),
                                       ),
                                     );
@@ -166,7 +173,9 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                     size: 16,
                                   ),
                                   label: Text(
-                                    w.isInsidePremises ? 'Log Exit' : 'Log Entry',
+                                    w.isInsidePremises
+                                        ? s.tr('log_exit')
+                                        : s.tr('log_entry'),
                                   ),
                                 ),
                               ],
@@ -181,8 +190,9 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                         .toggleWorkerVerification(w.id),
                                     icon: const Icon(Icons.verified_user_outlined,
                                         size: 17),
-                                    label: Text(
-                                        w.isVerified ? 'Revoke Verify' : 'Approve Pass'),
+                                    label: Text(w.isVerified
+                                        ? s.tr('revoke_verify')
+                                        : s.tr('approve_pass')),
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.delete_outline,
@@ -204,7 +214,8 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
     );
   }
 
-  void _showWorkerLogsSheet(BuildContext context, DomesticWorkerModel worker) {
+  void _showWorkerLogsSheet(
+      BuildContext context, DomesticWorkerModel worker, AppStrings s) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -217,7 +228,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${worker.name} • Gate Logs (${worker.passId})',
+              '${worker.name} • ${s.tr('gate_logs')} (${worker.passId})',
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
@@ -226,17 +237,18 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Phone: ${worker.phone} • Flats: ${worker.assignedFlats.join(', ')}',
-              style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+              '${s.tr('phone')}: ${worker.phone} • ${s.tr('flats_prefix')}: ${worker.assignedFlats.join(', ')}',
+              style:
+                  const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 14),
             if (worker.logs.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Center(
                   child: Text(
-                    'No gate check-in/out logs recorded yet.',
-                    style: TextStyle(color: AppTheme.textMuted),
+                    s.tr('no_gate_logs'),
+                    style: const TextStyle(color: AppTheme.textMuted),
                   ),
                 ),
               )
@@ -250,7 +262,9 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                         color: log.isEntry ? AppTheme.success : AppTheme.warning,
                       ),
                       title: Text(
-                        log.isEntry ? 'Entered Premises' : 'Exited Premises',
+                        log.isEntry
+                            ? s.tr('entered_premises')
+                            : s.tr('exited_premises'),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text('${log.gate} • ${log.timestampLabel}'),
@@ -259,7 +273,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
             const SizedBox(height: 10),
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
+              child: Text(s.tr('close')),
             ),
           ],
         ),
@@ -267,7 +281,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
     );
   }
 
-  void _showRegisterWorkerModal(BuildContext context) {
+  void _showRegisterWorkerModal(BuildContext context, AppStrings s) {
     final formKey = GlobalKey<FormState>();
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
@@ -296,9 +310,9 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Register Domestic Worker',
-                    style: TextStyle(
+                  Text(
+                    s.tr('register_worker'),
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.navyPrimary,
@@ -307,20 +321,24 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: nameCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Worker Name'),
-                    decoration: const InputDecoration(labelText: 'Full Name'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('worker_name'), s),
+                    decoration: InputDecoration(labelText: s.tr('worker_name')),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: serviceType,
-                    decoration: const InputDecoration(labelText: 'Service Type'),
+                    decoration: InputDecoration(labelText: s.tr('service_type')),
                     items: const [
                       'House Maid',
                       'Cook',
                       'Driver',
                       'Nanny',
                       'Car Cleaner',
-                    ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                    ]
+                        .map((item) => DropdownMenuItem(
+                            value: item, child: Text(s.term(item))))
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) setSheet(() => serviceType = v);
                     },
@@ -329,24 +347,31 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                   TextFormField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    validator: Validators.phone,
-                    decoration: const InputDecoration(labelText: 'Mobile Number'),
+                    validator: (v) => Validators.phone(v, s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('mobile_number')),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: shiftCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Shift'),
-                    decoration: const InputDecoration(labelText: 'Working Hours'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('working_hours'), s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('working_hours')),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: idProof,
-                    decoration: const InputDecoration(labelText: 'ID Verification'),
+                    decoration:
+                        InputDecoration(labelText: s.tr('id_verification')),
                     items: const [
                       'Aadhaar Verified',
                       'Aadhaar + Police Verified',
                       'Pending ID Upload',
-                    ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                    ]
+                        .map((item) =>
+                            DropdownMenuItem(value: item, child: Text(item)))
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) setSheet(() => idProof = v);
                     },
@@ -364,12 +389,12 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                       );
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Domestic worker registered & QR Pass generated!'),
+                        SnackBar(
+                          content: Text(s.tr('worker_registered')),
                         ),
                       );
                     },
-                    child: const Text('Register & Generate Pass'),
+                    child: Text(s.tr('register_gen_pass')),
                   ),
                 ],
               ),

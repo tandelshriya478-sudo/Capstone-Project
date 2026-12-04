@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../services/state_scope.dart';
@@ -19,20 +20,21 @@ class _StaffScreenState extends State<StaffScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final canManage = widget.allowManagement || state.isCommittee;
 
-    final staffList = state.staff.where((s) {
+    final staffList = state.staff.where((st) {
       if (_roleFilter == null) return true;
-      return s.role == _roleFilter;
+      return st.role == _roleFilter;
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Security & Society Staff')),
+      appBar: AppBar(title: Text(s.tr('security_society_staff'))),
       floatingActionButton: canManage
           ? FloatingActionButton.extended(
-              onPressed: () => _showAddStaffModal(context),
+              onPressed: () => _showAddStaffModal(context, s),
               icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('Add Staff'),
+              label: Text(s.tr('add_staff')),
             )
           : null,
       body: Column(
@@ -44,7 +46,7 @@ class _StaffScreenState extends State<StaffScreen> {
               scrollDirection: Axis.horizontal,
               children: [
                 ChoiceChip(
-                  label: const Text('All Staff'),
+                  label: Text(s.tr('all_staff')),
                   selected: _roleFilter == null,
                   onSelected: (_) => setState(() => _roleFilter = null),
                 ),
@@ -53,7 +55,7 @@ class _StaffScreenState extends State<StaffScreen> {
                   (r) => Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(r.label),
+                      label: Text(s.staffRoleLabel(r)),
                       selected: _roleFilter == r,
                       onSelected: (_) => setState(() => _roleFilter = r),
                     ),
@@ -64,10 +66,10 @@ class _StaffScreenState extends State<StaffScreen> {
           ),
           Expanded(
             child: staffList.isEmpty
-                ? const EmptyStateView(
+                ? EmptyStateView(
                     icon: Icons.badge_outlined,
-                    title: 'No Staff Listed',
-                    subtitle: 'No staff members match this filter.',
+                    title: s.tr('no_staff_listed'),
+                    subtitle: s.tr('no_staff_match'),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
@@ -103,7 +105,7 @@ class _StaffScreenState extends State<StaffScreen> {
                                         ),
                                       ),
                                       Text(
-                                        '${member.role.label} • ${member.employeeCode}',
+                                        '${s.staffRoleLabel(member.role)} • ${member.employeeCode}',
                                         style: const TextStyle(
                                           fontSize: 12.5,
                                           color: AppTheme.skySecondary,
@@ -114,7 +116,9 @@ class _StaffScreenState extends State<StaffScreen> {
                                   ),
                                 ),
                                 StatusBadge(
-                                  label: member.isOnDuty ? 'On Duty' : 'Off Duty',
+                                  label: member.isOnDuty
+                                      ? s.tr('on_duty')
+                                      : s.tr('off_duty'),
                                   textColor: member.isOnDuty
                                       ? AppTheme.success
                                       : AppTheme.textMuted,
@@ -126,7 +130,7 @@ class _StaffScreenState extends State<StaffScreen> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              'Zone: ${member.gateOrZone}',
+                              '${s.tr('zone_prefix')}: ${s.dummy('zone_${member.id}', member.gateOrZone)}',
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: AppTheme.textPrimary,
@@ -134,7 +138,7 @@ class _StaffScreenState extends State<StaffScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Shift: ${member.shift}',
+                              '${s.tr('shift_prefix')}: ${s.term(member.shift)}',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 color: AppTheme.textSecondary,
@@ -148,7 +152,7 @@ class _StaffScreenState extends State<StaffScreen> {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Calling ${member.name} (${member.phone})...',
+                                          '${s.tr('calling_prefix')} ${member.name} (${member.phone})...',
                                         ),
                                       ),
                                     );
@@ -167,7 +171,9 @@ class _StaffScreenState extends State<StaffScreen> {
                                     onPressed: () => StateScope.read(context)
                                         .toggleStaffDuty(member.id),
                                     child: Text(
-                                      member.isOnDuty ? 'Mark Off' : 'Mark On Duty',
+                                      member.isOnDuty
+                                          ? s.tr('mark_off')
+                                          : s.tr('mark_on_duty'),
                                     ),
                                   ),
                                   IconButton(
@@ -190,7 +196,7 @@ class _StaffScreenState extends State<StaffScreen> {
     );
   }
 
-  void _showAddStaffModal(BuildContext context) {
+  void _showAddStaffModal(BuildContext context, AppStrings s) {
     final formKey = GlobalKey<FormState>();
     final nameCtrl = TextEditingController();
     final shiftCtrl = TextEditingController(text: 'Day (07:00 AM - 07:00 PM)');
@@ -219,9 +225,9 @@ class _StaffScreenState extends State<StaffScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Add Security Guard / Staff',
-                    style: TextStyle(
+                  Text(
+                    s.tr('add_security_staff'),
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.navyPrimary,
@@ -230,15 +236,17 @@ class _StaffScreenState extends State<StaffScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: nameCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Name'),
-                    decoration: const InputDecoration(labelText: 'Full Name'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('full_name'), s),
+                    decoration: InputDecoration(labelText: s.tr('full_name')),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<StaffRole>(
                     initialValue: role,
-                    decoration: const InputDecoration(labelText: 'Role'),
+                    decoration: InputDecoration(labelText: s.tr('role')),
                     items: StaffRole.values
-                        .map((r) => DropdownMenuItem(value: r, child: Text(r.label)))
+                        .map((r) => DropdownMenuItem(
+                            value: r, child: Text(s.staffRoleLabel(r))))
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setSheet(() => role = v);
@@ -247,24 +255,27 @@ class _StaffScreenState extends State<StaffScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: zoneCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Gate / Zone'),
-                    decoration: const InputDecoration(
-                      labelText: 'Assigned Gate / Zone',
+                    validator: (v) => Validators.requiredField(
+                        v, s.tr('assigned_gate_zone'), s),
+                    decoration: InputDecoration(
+                      labelText: s.tr('assigned_gate_zone'),
                       hintText: 'e.g. Main Gate or Wing B Lobby',
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: shiftCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Shift'),
-                    decoration: const InputDecoration(labelText: 'Shift Timing'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('shift_timing'), s),
+                    decoration: InputDecoration(labelText: s.tr('shift_timing')),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    validator: Validators.phone,
-                    decoration: const InputDecoration(labelText: 'Phone Number'),
+                    validator: (v) => Validators.phone(v, s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('mobile_number')),
                   ),
                   const SizedBox(height: 18),
                   ElevatedButton(
@@ -279,10 +290,10 @@ class _StaffScreenState extends State<StaffScreen> {
                       );
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Staff member added!')),
+                        SnackBar(content: Text(s.tr('staff_added'))),
                       );
                     },
-                    child: const Text('Save Staff Member'),
+                    child: Text(s.tr('save_staff_member')),
                   ),
                 ],
               ),

@@ -22,7 +22,7 @@ class ResidentHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
-    final strings = state.strings;
+    final s = state.strings;
     final user = state.currentUser;
     final pendingDue = state.currentResidentPendingAmount;
     final myFlat = user?.flatNumber ?? 'A-402';
@@ -33,7 +33,6 @@ class ResidentHomeScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Welcome Header Banner
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -54,7 +53,7 @@ class ResidentHomeScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${strings.hello}, ${user?.name.split(' ').first ?? 'Resident'}',
+                          '${s.hello}, ${user?.name.split(' ').first ?? s.tr('role_resident')}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 21,
@@ -63,7 +62,7 @@ class ResidentHomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '$myFlat • ${AppConstants.societyName}',
+                          '$myFlat • ${s.tr('society_name')}',
                           style: const TextStyle(
                             color: AppTheme.skyLight,
                             fontSize: 12.5,
@@ -78,7 +77,7 @@ class ResidentHomeScreen extends StatelessWidget {
                       backgroundColor: Colors.white.withValues(alpha: 0.14),
                       foregroundColor: Colors.white,
                     ),
-                    tooltip: 'Emergency Contacts',
+                    tooltip: s.tr('emergency_contacts'),
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -103,7 +102,9 @@ class ResidentHomeScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            pendingDue > 0 ? 'Maintenance Due' : 'Maintenance Status',
+                            pendingDue > 0
+                                ? s.tr('maintenance_due')
+                                : s.tr('maintenance_status'),
                             style: const TextStyle(
                               color: Colors.white70,
                               fontSize: 12,
@@ -113,7 +114,7 @@ class ResidentHomeScreen extends StatelessWidget {
                           Text(
                             pendingDue > 0
                                 ? AppFormatters.currency(pendingDue)
-                                : 'All Clear!',
+                                : s.tr('all_clear'),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 19,
@@ -132,7 +133,9 @@ class ResidentHomeScreen extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.skySecondary,
                       ),
-                      child: Text(pendingDue > 0 ? 'Pay Now' : 'View Ledger'),
+                      child: Text(
+                        pendingDue > 0 ? s.tr('pay_now') : s.tr('view_ledger'),
+                      ),
                     ),
                   ],
                 ),
@@ -141,15 +144,13 @@ class ResidentHomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-
-        // Quick KPI row
         Row(
           children: [
             Expanded(
               child: StatCard(
-                title: 'My Open Tickets',
+                title: s.tr('my_open_tickets'),
                 value: '$myOpenComplaints',
-                subtitle: 'Tap to track/raise',
+                subtitle: s.tr('tap_track_raise'),
                 icon: Icons.support_agent_rounded,
                 accentColor: AppTheme.warning,
                 onTap: () => onSwitchTab(1),
@@ -158,9 +159,9 @@ class ResidentHomeScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: StatCard(
-                title: 'AI Doc Search',
-                value: '${state.documents.length} Docs',
-                subtitle: 'MOM, AGM & Letters',
+                title: s.tr('ai_doc_search'),
+                value: '${state.documents.length} ${s.tr('docs_suffix')}',
+                subtitle: s.tr('mom_agm_letters'),
                 icon: Icons.manage_search_rounded,
                 accentColor: AppTheme.skySecondary,
                 onTap: () {
@@ -174,11 +175,9 @@ class ResidentHomeScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-
-        // Quick Services Strip
         SectionHeader(
-          title: strings.quickAccessTitle,
-          actionLabel: 'View All',
+          title: s.quickAccessTitle,
+          actionLabel: s.tr('view_all'),
           onAction: () => onSwitchTab(3),
         ),
         const SizedBox(height: 8),
@@ -187,27 +186,64 @@ class ResidentHomeScreen extends StatelessWidget {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _quickChip(context, Icons.description_rounded, 'MOM & AGM',
-                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DocumentsScreen()))),
-              _quickChip(context, Icons.local_parking_rounded, 'Parking',
-                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ParkingScreen()))),
-              _quickChip(context, Icons.home_work_rounded, 'Buy / Rent',
-                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertiesScreen()))),
-              _quickChip(context, Icons.badge_rounded, 'Dom. Staff',
-                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DomesticWorkersScreen()))),
-              _quickChip(context, Icons.security_rounded, 'Guards',
-                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffScreen()))),
-              _quickChip(context, Icons.smart_toy_rounded, 'AI Chat',
-                  () => onSwitchTab(2)),
+              _quickChip(
+                context,
+                Icons.description_rounded,
+                s.tr('mom_agm'),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const DocumentsScreen()),
+                ),
+              ),
+              _quickChip(
+                context,
+                Icons.local_parking_rounded,
+                s.tr('parking'),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ParkingScreen()),
+                ),
+              ),
+              _quickChip(
+                context,
+                Icons.home_work_rounded,
+                s.tr('buy_rent'),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PropertiesScreen()),
+                ),
+              ),
+              _quickChip(
+                context,
+                Icons.badge_rounded,
+                s.tr('dom_staff'),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const DomesticWorkersScreen()),
+                ),
+              ),
+              _quickChip(
+                context,
+                Icons.security_rounded,
+                s.tr('guards'),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const StaffScreen()),
+                ),
+              ),
+              _quickChip(
+                context,
+                Icons.smart_toy_rounded,
+                s.tr('ai_chat'),
+                () => onSwitchTab(2),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 18),
-
-        // Announcements
         SectionHeader(
-          title: strings.announcementsTitle,
-          actionLabel: 'See All',
+          title: s.announcementsTitle,
+          actionLabel: s.tr('see_all'),
           onAction: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const AnnouncementsScreen()),
@@ -231,13 +267,13 @@ class ResidentHomeScreen extends StatelessWidget {
                       Row(
                         children: [
                           StatusBadge(
-                            label: ann.category,
+                            label: s.term(ann.category),
                             textColor: AppTheme.navyPrimary,
                             bgColor: AppTheme.skySoft,
                           ),
                           const Spacer(),
                           Text(
-                            AppFormatters.relativeTime(ann.createdAt),
+                            AppFormatters.relativeTime(ann.createdAt, s),
                             style: const TextStyle(
                               fontSize: 11.5,
                               color: AppTheme.textMuted,
@@ -247,7 +283,7 @@ class ResidentHomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        ann.title,
+                        s.dummy('${ann.id}.title', ann.title),
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 14.5,
@@ -256,7 +292,7 @@ class ResidentHomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        ann.message,
+                        s.dummy('${ann.id}.msg', ann.message),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -269,9 +305,7 @@ class ResidentHomeScreen extends StatelessWidget {
                 ),
               ),
             ),
-
         const SizedBox(height: 8),
-        // AI Assistant Promo Card
         AppCard(
           color: AppTheme.skySoft.withValues(alpha: 0.55),
           borderColor: AppTheme.skyLight.withValues(alpha: 0.6),
@@ -288,22 +322,22 @@ class ResidentHomeScreen extends StatelessWidget {
                     color: AppTheme.skyLight, size: 26),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ask SocietyAI Assistant',
-                      style: TextStyle(
+                      s.tr('ask_ai_title'),
+                      style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         color: AppTheme.navyPrimary,
                         fontSize: 15,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Check bills, AGM dates, parking rules, or file complaints via chat.',
-                      style: TextStyle(
+                      s.tr('ask_ai_sub'),
+                      style: const TextStyle(
                         fontSize: 12.5,
                         color: AppTheme.textSecondary,
                       ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../services/state_scope.dart';
@@ -32,28 +33,32 @@ class _AccountsScreenState extends State<AccountsScreen>
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final canManage = widget.allowManagement || state.isCommittee;
     final dues = canManage ? state.maintenanceDues : state.currentResidentDues;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Accounts & Expenses'),
+        title: Text(s.tr('accounts_expenses')),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: AppTheme.skyLight,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
           tabs: [
-            Tab(text: canManage ? 'All Flat Dues' : 'My Maintenance'),
-            const Tab(text: 'Society Ledger'),
+            Tab(
+                text: canManage
+                    ? s.tr('all_flat_dues')
+                    : s.tr('my_maintenance')),
+            Tab(text: s.tr('society_ledger')),
           ],
         ),
       ),
       floatingActionButton: canManage
           ? FloatingActionButton.extended(
-              onPressed: () => _showAddTransactionModal(context),
+              onPressed: () => _showAddTransactionModal(context, s),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add Entry'),
+              label: Text(s.tr('add_entry')),
             )
           : null,
       body: Column(
@@ -70,9 +75,10 @@ class _AccountsScreenState extends State<AccountsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Society Corpus & Reserve Balance',
-                  style: TextStyle(color: AppTheme.skyLight, fontSize: 12.5),
+                Text(
+                  s.tr('society_corpus_balance'),
+                  style:
+                      const TextStyle(color: AppTheme.skyLight, fontSize: 12.5),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -88,7 +94,7 @@ class _AccountsScreenState extends State<AccountsScreen>
                   children: [
                     Expanded(
                       child: _summaryPill(
-                        'Total Income',
+                        s.tr('total_income'),
                         AppFormatters.currency(state.totalIncome),
                         AppTheme.success,
                       ),
@@ -96,7 +102,7 @@ class _AccountsScreenState extends State<AccountsScreen>
                     const SizedBox(width: 10),
                     Expanded(
                       child: _summaryPill(
-                        'Total Expenses',
+                        s.tr('total_expenses'),
                         AppFormatters.currency(state.totalExpense),
                         AppTheme.warning,
                       ),
@@ -110,7 +116,6 @@ class _AccountsScreenState extends State<AccountsScreen>
             child: TabBarView(
               controller: _tabController,
               children: [
-                // Tab 1: Maintenance Dues
                 ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
                   itemCount: dues.length,
@@ -141,7 +146,7 @@ class _AccountsScreenState extends State<AccountsScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '${due.billingMonth} • ${due.flatNumber}',
+                                  '${s.term(due.billingMonth)} • ${due.flatNumber}',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     color: AppTheme.navyPrimary,
@@ -150,8 +155,8 @@ class _AccountsScreenState extends State<AccountsScreen>
                                 const SizedBox(height: 2),
                                 Text(
                                   due.isPaid
-                                      ? '${due.residentName} • Receipt ${due.receiptNo ?? ''}'
-                                      : '${due.residentName} • Due ${AppFormatters.shortDate(due.dueDate)}',
+                                      ? '${due.residentName} • ${s.tr('receipt_prefix')} ${due.receiptNo ?? ''}'
+                                      : '${due.residentName} • ${s.tr('due_prefix')} ${AppFormatters.shortDate(due.dueDate)}',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: AppTheme.textSecondary,
@@ -180,7 +185,7 @@ class _AccountsScreenState extends State<AccountsScreen>
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Payment successful for ${due.billingMonth}!',
+                                          '${s.tr('payment_success')} ${due.billingMonth}',
                                         ),
                                       ),
                                     );
@@ -190,14 +195,16 @@ class _AccountsScreenState extends State<AccountsScreen>
                                         horizontal: 12, vertical: 6),
                                     minimumSize: Size.zero,
                                   ),
-                                  child: const Text('Pay Now'),
+                                  child: Text(s.tr('pay_now')),
                                 )
                               else if (canManage)
                                 InkWell(
                                   onTap: () => StateScope.read(context)
                                       .toggleDueStatus(due.id),
                                   child: StatusBadge(
-                                    label: due.isPaid ? 'Paid (Toggle)' : 'Mark Paid',
+                                    label: due.isPaid
+                                        ? s.tr('paid_toggle')
+                                        : s.tr('mark_paid'),
                                     textColor: due.isPaid
                                         ? AppTheme.success
                                         : AppTheme.warning,
@@ -207,8 +214,8 @@ class _AccountsScreenState extends State<AccountsScreen>
                                   ),
                                 )
                               else
-                                const StatusBadge(
-                                  label: 'Paid',
+                                StatusBadge(
+                                  label: s.tr('paid'),
                                   textColor: AppTheme.success,
                                   bgColor: AppTheme.successSoft,
                                 ),
@@ -219,8 +226,6 @@ class _AccountsScreenState extends State<AccountsScreen>
                     );
                   },
                 ),
-
-                // Tab 2: Society Ledger
                 ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
                   itemCount: state.transactions.length,
@@ -252,7 +257,7 @@ class _AccountsScreenState extends State<AccountsScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  tx.title,
+                                  s.dummy('${tx.id}.title', tx.title),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     color: AppTheme.navyPrimary,
@@ -260,7 +265,7 @@ class _AccountsScreenState extends State<AccountsScreen>
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  tx.description,
+                                  s.dummy('${tx.id}.desc', tx.description),
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     color: AppTheme.textSecondary,
@@ -268,7 +273,7 @@ class _AccountsScreenState extends State<AccountsScreen>
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${tx.category} • ${AppFormatters.shortDate(tx.date)}',
+                                  '${s.term(tx.category)} • ${AppFormatters.shortDate(tx.date)}',
                                   style: const TextStyle(
                                     fontSize: 11.5,
                                     color: AppTheme.textMuted,
@@ -316,7 +321,8 @@ class _AccountsScreenState extends State<AccountsScreen>
           Text(
             value,
             style: TextStyle(
-              color: accent == AppTheme.success ? AppTheme.skyLight : Colors.amberAccent,
+              color:
+                  accent == AppTheme.success ? AppTheme.skyLight : Colors.amberAccent,
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
@@ -326,7 +332,7 @@ class _AccountsScreenState extends State<AccountsScreen>
     );
   }
 
-  void _showAddTransactionModal(BuildContext context) {
+  void _showAddTransactionModal(BuildContext context, AppStrings s) {
     final formKey = GlobalKey<FormState>();
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
@@ -355,9 +361,9 @@ class _AccountsScreenState extends State<AccountsScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Add Society Account Entry',
-                    style: TextStyle(
+                  Text(
+                    s.tr('add_account_entry'),
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.navyPrimary,
@@ -365,25 +371,28 @@ class _AccountsScreenState extends State<AccountsScreen>
                   ),
                   const SizedBox(height: 14),
                   SegmentedButton<TransactionType>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
-                          value: TransactionType.income, label: Text('Income')),
+                          value: TransactionType.income,
+                          label: Text(s.txTypeLabel(TransactionType.income))),
                       ButtonSegment(
-                          value: TransactionType.expense, label: Text('Expense')),
+                          value: TransactionType.expense,
+                          label: Text(s.txTypeLabel(TransactionType.expense))),
                     ],
                     selected: {type},
-                    onSelectionChanged: (s) => setSheet(() => type = s.first),
+                    onSelectionChanged: (set) => setSheet(() => type = set.first),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: titleCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Title'),
-                    decoration: const InputDecoration(labelText: 'Entry Title'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('entry_title'), s),
+                    decoration: InputDecoration(labelText: s.tr('entry_title')),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Category'),
+                    decoration: InputDecoration(labelText: s.tr('category')),
                     items: const [
                       'Maintenance',
                       'Security',
@@ -392,7 +401,10 @@ class _AccountsScreenState extends State<AccountsScreen>
                       'Housekeeping',
                       'Amenities',
                       'Repairs',
-                    ].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                    ]
+                        .map((c) => DropdownMenuItem(
+                            value: c, child: Text(s.term(c))))
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) setSheet(() => category = v);
                     },
@@ -401,14 +413,17 @@ class _AccountsScreenState extends State<AccountsScreen>
                   TextFormField(
                     controller: amountCtrl,
                     keyboardType: TextInputType.number,
-                    validator: (v) => Validators.positiveNumber(v, 'Amount'),
-                    decoration: const InputDecoration(labelText: 'Amount (Rs.)'),
+                    validator: (v) =>
+                        Validators.positiveNumber(v, s.tr('amount_rs'), s),
+                    decoration: InputDecoration(labelText: s.tr('amount_rs')),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: descCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Description'),
-                    decoration: const InputDecoration(labelText: 'Description / Vendor'),
+                    validator: (v) => Validators.requiredField(
+                        v, s.tr('description_vendor'), s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('description_vendor')),
                   ),
                   const SizedBox(height: 18),
                   ElevatedButton(
@@ -423,10 +438,10 @@ class _AccountsScreenState extends State<AccountsScreen>
                       );
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Ledger entry recorded!')),
+                        SnackBar(content: Text(s.tr('ledger_saved'))),
                       );
                     },
-                    child: const Text('Save Entry'),
+                    child: Text(s.tr('save_entry')),
                   ),
                 ],
               ),

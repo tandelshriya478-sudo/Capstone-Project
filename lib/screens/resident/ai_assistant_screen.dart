@@ -21,13 +21,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final _msgCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
 
-  static const _quickPrompts = [
-    'What are my maintenance dues?',
-    'Check complaint status',
-    'When is the next AGM?',
-    'Parking & EV rules',
-    'Domestic worker gate pass',
-    'Emergency contacts',
+  static const _promptKeys = [
+    'prompt_dues',
+    'prompt_complaint',
+    'prompt_agm',
+    'prompt_parking',
+    'prompt_workers',
+    'prompt_emergency',
   ];
 
   @override
@@ -56,6 +56,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   void _handleRouteKey(String key) {
+    final s = StateScope.read(context).strings;
     Widget? page;
     switch (key) {
       case 'accounts':
@@ -63,7 +64,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         break;
       case 'complaints':
         page = Scaffold(
-          appBar: AppBar(title: const Text('Complaints')),
+          appBar: AppBar(title: Text(s.tr('tab_complaints'))),
           body: const ResidentComplaintsScreen(embedded: true),
         );
         break;
@@ -91,6 +92,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final messages = state.chatMessages;
 
     final body = Column(
@@ -103,10 +105,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               const Icon(Icons.auto_awesome_rounded,
                   color: AppTheme.navyPrimary, size: 18),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'SocietyAI NLP Assistant (Dummy Mode • Ready for Python/NLTK)',
-                  style: TextStyle(
+                  s.tr('ai_banner_note'),
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.navyPrimary,
@@ -124,7 +126,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   minimumSize: Size.zero,
                 ),
-                child: const Text('Doc Search'),
+                child: Text(s.tr('doc_search')),
               ),
             ],
           ),
@@ -134,16 +136,19 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             scrollDirection: Axis.horizontal,
-            itemCount: _quickPrompts.length,
+            itemCount: _promptKeys.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, i) => ActionChip(
-              label: Text(
-                _quickPrompts[i],
-                style: const TextStyle(fontSize: 12),
-              ),
-              backgroundColor: Colors.white,
-              onPressed: () => _sendMessage(_quickPrompts[i]),
-            ),
+            itemBuilder: (_, i) {
+              final promptText = s.tr(_promptKeys[i]);
+              return ActionChip(
+                label: Text(
+                  promptText,
+                  style: const TextStyle(fontSize: 12),
+                ),
+                backgroundColor: Colors.white,
+                onPressed: () => _sendMessage(promptText),
+              );
+            },
           ),
         ),
         Expanded(
@@ -178,17 +183,17 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (!msg.isUser)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.smart_toy_rounded,
+                              const Icon(Icons.smart_toy_rounded,
                                   size: 14, color: AppTheme.skySecondary),
-                              SizedBox(width: 5),
+                              const SizedBox(width: 5),
                               Text(
-                                'SocietyAI',
-                                style: TextStyle(
+                                s.tr('app_name'),
+                                style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppTheme.skySecondary,
@@ -240,10 +245,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 child: TextField(
                   controller: _msgCtrl,
                   onSubmitted: (_) => _sendMessage(),
-                  decoration: const InputDecoration(
-                    hintText: 'Ask SocietyAI anything...',
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: InputDecoration(
+                    hintText: s.tr('ask_ai_hint'),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
                   ),
                 ),
               ),
@@ -267,10 +272,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Society Assistant'),
+        title: Text(s.tr('title_ai_assistant')),
         actions: [
           IconButton(
-            tooltip: 'Reset Chat',
+            tooltip: s.tr('reset_chat'),
             onPressed: () => StateScope.read(context).clearAiChat(),
             icon: const Icon(Icons.refresh_rounded),
           ),

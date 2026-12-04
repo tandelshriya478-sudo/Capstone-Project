@@ -18,17 +18,17 @@ class CommitteeShell extends StatefulWidget {
 class _CommitteeShellState extends State<CommitteeShell> {
   int _tabIndex = 0;
 
-  static const _titles = [
-    'Committee Overview',
-    'Complaint Triage',
-    'Society Operations',
-    'Complaint Analytics',
-    'Committee Profile',
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final strings = StateScope.of(context).strings;
+    final s = StateScope.of(context).strings;
+    final titles = [
+      s.tr('title_committee_overview'),
+      s.tr('title_complaint_triage'),
+      s.tr('title_society_operations'),
+      s.tr('title_complaint_analytics'),
+      s.tr('title_committee_profile'),
+    ];
+
     final screens = [
       CommitteeHomeScreen(onSwitchTab: (i) => setState(() => _tabIndex = i)),
       const CommitteeComplaintsScreen(),
@@ -39,10 +39,10 @@ class _CommitteeShellState extends State<CommitteeShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_tabIndex]),
+        title: Text(titles[_tabIndex]),
         actions: [
           IconButton(
-            tooltip: 'AI Document Search',
+            tooltip: s.tr('ai_doc_search'),
             icon: const Icon(Icons.manage_search_rounded),
             onPressed: () {
               Navigator.of(context).push(
@@ -51,7 +51,7 @@ class _CommitteeShellState extends State<CommitteeShell> {
             },
           ),
           IconButton(
-            tooltip: 'Emergency Contacts',
+            tooltip: s.tr('emergency_contacts'),
             icon: const Icon(Icons.emergency_outlined),
             onPressed: () {
               Navigator.of(context).push(
@@ -69,27 +69,27 @@ class _CommitteeShellState extends State<CommitteeShell> {
           NavigationDestination(
             icon: const Icon(Icons.dashboard_outlined),
             selectedIcon: const Icon(Icons.dashboard_rounded),
-            label: strings.overviewTab,
+            label: s.overviewTab,
           ),
           NavigationDestination(
             icon: const Icon(Icons.assignment_late_outlined),
             selectedIcon: const Icon(Icons.assignment_late_rounded),
-            label: strings.complaintsTab,
+            label: s.complaintsTab,
           ),
           NavigationDestination(
             icon: const Icon(Icons.tune_outlined),
             selectedIcon: const Icon(Icons.tune_rounded),
-            label: strings.operationsTab,
+            label: s.operationsTab,
           ),
           NavigationDestination(
             icon: const Icon(Icons.bar_chart_outlined),
             selectedIcon: const Icon(Icons.bar_chart_rounded),
-            label: strings.analyticsTab,
+            label: s.analyticsTab,
           ),
           NavigationDestination(
             icon: const Icon(Icons.person_outline_rounded),
             selectedIcon: const Icon(Icons.person_rounded),
-            label: strings.profileTab,
+            label: s.profileTab,
           ),
         ],
       ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/announcement_model.dart';
@@ -20,6 +21,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final canManage = widget.allowManagement || state.isCommittee;
 
     final filtered = state.announcements.where((a) {
@@ -28,12 +30,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Society Announcements')),
+      appBar: AppBar(title: Text(s.tr('society_announcements'))),
       floatingActionButton: canManage
           ? FloatingActionButton.extended(
-              onPressed: () => _showAnnouncementForm(context),
+              onPressed: () => _showAnnouncementForm(context, s),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('New Notice'),
+              label: Text(s.tr('new_notice')),
             )
           : null,
       body: Column(
@@ -49,7 +51,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 final cat = _categories[i];
                 final selected = _selectedCategory == cat;
                 return ChoiceChip(
-                  label: Text(cat),
+                  label: Text(cat == 'All' ? s.tr('all') : s.term(cat)),
                   selected: selected,
                   onSelected: (_) => setState(() => _selectedCategory = cat),
                 );
@@ -58,10 +60,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           ),
           Expanded(
             child: filtered.isEmpty
-                ? const EmptyStateView(
+                ? EmptyStateView(
                     icon: Icons.campaign_outlined,
-                    title: 'No Announcements',
-                    subtitle: 'No notices match the selected category.',
+                    title: s.tr('no_announcements'),
+                    subtitle: s.tr('no_notices_match'),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
@@ -70,28 +72,28 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                     itemBuilder: (_, idx) {
                       final item = filtered[idx];
                       return AppCard(
-                        onTap: () => _showDetailsSheet(context, item),
+                        onTap: () => _showDetailsSheet(context, item, s),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
                                 StatusBadge(
-                                  label: item.category,
+                                  label: s.term(item.category),
                                   textColor: AppTheme.navyPrimary,
                                   bgColor: AppTheme.skySoft,
                                 ),
                                 const SizedBox(width: 8),
                                 if (item.isPinned)
-                                  const StatusBadge(
-                                    label: 'Pinned',
+                                  StatusBadge(
+                                    label: s.tr('pinned'),
                                     textColor: AppTheme.warning,
                                     bgColor: AppTheme.warningSoft,
                                     icon: Icons.push_pin_rounded,
                                   ),
                                 const Spacer(),
                                 Text(
-                                  AppFormatters.relativeTime(item.createdAt),
+                                  AppFormatters.relativeTime(item.createdAt, s),
                                   style: const TextStyle(
                                     fontSize: 11.5,
                                     color: AppTheme.textMuted,
@@ -101,7 +103,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              item.title,
+                              s.dummy('${item.id}.title', item.title),
                               style: const TextStyle(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
@@ -110,7 +112,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              item.message,
+                              s.dummy('${item.id}.msg', item.message),
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -127,7 +129,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    '${item.authorName} • ${item.audience}',
+                                    '${s.term(item.authorName)} • ${s.term(item.audience)}',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppTheme.textMuted,
@@ -136,17 +138,19 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                                 ),
                                 if (canManage) ...[
                                   IconButton(
-                                    tooltip: 'Edit',
+                                    tooltip: s.tr('edit'),
                                     icon: const Icon(Icons.edit_outlined, size: 19),
                                     color: AppTheme.skySecondary,
-                                    onPressed: () =>
-                                        _showAnnouncementForm(context, existing: item),
+                                    onPressed: () => _showAnnouncementForm(
+                                        context, s,
+                                        existing: item),
                                   ),
                                   IconButton(
-                                    tooltip: 'Delete',
+                                    tooltip: s.tr('delete'),
                                     icon: const Icon(Icons.delete_outline, size: 19),
                                     color: AppTheme.danger,
-                                    onPressed: () => _confirmDelete(context, item),
+                                    onPressed: () =>
+                                        _confirmDelete(context, item, s),
                                   ),
                                 ],
                               ],
@@ -162,7 +166,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     );
   }
 
-  void _showDetailsSheet(BuildContext context, AnnouncementModel item) {
+  void _showDetailsSheet(
+      BuildContext context, AnnouncementModel item, AppStrings s) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -178,7 +183,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             Row(
               children: [
                 StatusBadge(
-                  label: item.category,
+                  label: s.term(item.category),
                   textColor: AppTheme.navyPrimary,
                   bgColor: AppTheme.skySoft,
                 ),
@@ -191,7 +196,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             ),
             const SizedBox(height: 14),
             Text(
-              item.title,
+              s.dummy('${item.id}.title', item.title),
               style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
@@ -200,7 +205,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             ),
             const SizedBox(height: 10),
             Text(
-              item.message,
+              s.dummy('${item.id}.msg', item.message),
               style: const TextStyle(
                 fontSize: 14.5,
                 color: AppTheme.textPrimary,
@@ -209,13 +214,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Posted by ${item.authorName} • Audience: ${item.audience}',
-              style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+              '${s.tr('posted_by')} ${s.term(item.authorName)} • ${s.tr('audience')}: ${s.term(item.audience)}',
+              style:
+                  const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 18),
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
+              child: Text(s.tr('close')),
             ),
           ],
         ),
@@ -223,16 +229,17 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     );
   }
 
-  void _confirmDelete(BuildContext context, AnnouncementModel item) {
+  void _confirmDelete(
+      BuildContext context, AnnouncementModel item, AppStrings s) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Delete Announcement?'),
-        content: Text('Remove "${item.title}" from the society board?'),
+        title: Text(s.tr('delete_announcement')),
+        content: Text('${s.tr('remove_notice_confirm')}\n\n"${item.title}"'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(s.tr('cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
@@ -240,17 +247,18 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               StateScope.read(context).deleteAnnouncement(item.id);
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Announcement deleted')),
+                SnackBar(content: Text(s.tr('announcement_deleted'))),
               );
             },
-            child: const Text('Delete'),
+            child: Text(s.tr('delete')),
           ),
         ],
       ),
     );
   }
 
-  void _showAnnouncementForm(BuildContext context, {AnnouncementModel? existing}) {
+  void _showAnnouncementForm(BuildContext context, AppStrings s,
+      {AnnouncementModel? existing}) {
     final formKey = GlobalKey<FormState>();
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final msgCtrl = TextEditingController(text: existing?.message ?? '');
@@ -281,7 +289,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    existing == null ? 'Create Announcement' : 'Edit Announcement',
+                    existing == null
+                        ? s.tr('create_announcement')
+                        : s.tr('edit_announcement'),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -291,15 +301,18 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: titleCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Title'),
-                    decoration: const InputDecoration(labelText: 'Notice Title'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('notice_title'), s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('notice_title')),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Category'),
+                    decoration: InputDecoration(labelText: s.tr('category')),
                     items: const ['Meeting', 'Maintenance', 'Event', 'Security']
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .map((c) => DropdownMenuItem(
+                            value: c, child: Text(s.term(c))))
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setSheetState(() => category = v);
@@ -308,19 +321,23 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: audienceCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Audience'),
-                    decoration: const InputDecoration(labelText: 'Target Audience'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('target_audience'), s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('target_audience')),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: msgCtrl,
                     maxLines: 4,
-                    validator: (v) => Validators.requiredField(v, 'Message'),
-                    decoration: const InputDecoration(labelText: 'Announcement Details'),
+                    validator: (v) => Validators.requiredField(
+                        v, s.tr('announcement_details'), s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('announcement_details')),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Pin to top of dashboard'),
+                    title: Text(s.tr('pin_to_top')),
                     value: isPinned,
                     onChanged: (v) => setSheetState(() => isPinned = v),
                   ),
@@ -353,13 +370,15 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         SnackBar(
                           content: Text(
                             existing == null
-                                ? 'Announcement published!'
-                                : 'Announcement updated!',
+                                ? s.tr('announcement_published')
+                                : s.tr('announcement_updated'),
                           ),
                         ),
                       );
                     },
-                    child: Text(existing == null ? 'Publish Notice' : 'Save Changes'),
+                    child: Text(existing == null
+                        ? s.tr('publish_notice')
+                        : s.tr('save_changes')),
                   ),
                 ],
               ),

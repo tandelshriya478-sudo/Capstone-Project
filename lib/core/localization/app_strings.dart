@@ -1,7 +1,11 @@
-/// Supported application languages and lightweight frontend localization strings.
-///
-/// Ready for future backend/i18n integration (e.g., ARB/intl + user language
-/// preference stored in Firebase Firestore).
+import '../constants/app_constants.dart';
+import 'dummy_translations_hi_mr_gu.dart';
+import 'dummy_translations_ta_te_kn_bn.dart';
+import 'translations_en_hi_mr.dart';
+import 'translations_gu_ta_te.dart';
+import 'translations_kn_bn.dart';
+
+/// Supported application languages and complete frontend localization helper.
 enum AppLanguage {
   english(
     code: 'en',
@@ -79,213 +83,228 @@ class AppStrings {
   final AppLanguage lang;
   const AppStrings(this.lang);
 
-  String get hello {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'नमस्ते';
-      case AppLanguage.marathi:
-        return 'नमस्कार';
-      case AppLanguage.gujarati:
-        return 'નમસ્તે';
-      case AppLanguage.tamil:
-        return 'வணக்கம்';
-      case AppLanguage.telugu:
-        return 'నమస్కారం';
-      case AppLanguage.kannada:
-        return 'ನಮಸ್ಕಾರ';
-      case AppLanguage.bengali:
-        return 'নমস্কার';
+  static Map<String, String> mapFor(AppLanguage language) {
+    switch (language) {
       case AppLanguage.english:
-        return 'Hello';
+        return enTranslations;
+      case AppLanguage.hindi:
+        return hiTranslations;
+      case AppLanguage.marathi:
+        return mrTranslations;
+      case AppLanguage.gujarati:
+        return guTranslations;
+      case AppLanguage.tamil:
+        return taTranslations;
+      case AppLanguage.telugu:
+        return teTranslations;
+      case AppLanguage.kannada:
+        return knTranslations;
+      case AppLanguage.bengali:
+        return bnTranslations;
     }
   }
 
-  String get homeTab {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'होम';
-      case AppLanguage.marathi:
-        return 'मुख्यपृष्ठ';
-      case AppLanguage.gujarati:
-        return 'હોમ';
-      case AppLanguage.tamil:
-        return 'முகப்பு';
-      case AppLanguage.telugu:
-        return 'హోమ్';
-      case AppLanguage.kannada:
-        return 'ಮುಖಪುಟ';
-      case AppLanguage.bengali:
-        return 'হোম';
-      case AppLanguage.english:
-        return 'Home';
+  Map<String, String> get _map => mapFor(lang);
+
+  String tr(String key) => _map[key] ?? enTranslations[key] ?? key;
+
+  // Common convenient getters
+  String get hello => tr('hello');
+  String get homeTab => tr('tab_home');
+  String get complaintsTab => tr('tab_complaints');
+  String get aiHubTab => tr('tab_ai_hub');
+  String get servicesTab => tr('tab_services');
+  String get profileTab => tr('tab_profile');
+  String get overviewTab => tr('tab_overview');
+  String get operationsTab => tr('tab_operations');
+  String get analyticsTab => tr('tab_analytics');
+  String get announcementsTitle => tr('society_announcements');
+  String get quickAccessTitle => tr('quick_access');
+
+  // Enum translators
+  String roleLabel(UserRole r) =>
+      r == UserRole.resident ? tr('role_resident') : tr('role_committee');
+
+  String docTypeLabel(DocumentType t) {
+    switch (t) {
+      case DocumentType.mom:
+        return tr('doc_mom');
+      case DocumentType.agm:
+        return tr('doc_agm');
+      case DocumentType.eventLetter:
+        return tr('doc_event');
+      case DocumentType.circular:
+        return tr('doc_circular');
     }
   }
 
-  String get complaintsTab {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'शिकायतें';
-      case AppLanguage.marathi:
-        return 'तक्रारी';
-      case AppLanguage.gujarati:
-        return 'ફરિયાદો';
-      case AppLanguage.tamil:
-        return 'புகார்கள்';
-      case AppLanguage.telugu:
-        return 'ఫిర్యాదులు';
-      case AppLanguage.kannada:
-        return 'ದೂರುಗಳು';
-      case AppLanguage.bengali:
-        return 'অভিযোগ';
-      case AppLanguage.english:
-        return 'Complaints';
+  String priorityLabel(ComplaintPriority p) {
+    switch (p) {
+      case ComplaintPriority.low:
+        return tr('prio_low');
+      case ComplaintPriority.medium:
+        return tr('prio_medium');
+      case ComplaintPriority.high:
+        return tr('prio_high');
     }
   }
 
-  String get servicesTab {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'सेवाएं';
-      case AppLanguage.marathi:
-        return 'सेवा';
-      case AppLanguage.gujarati:
-        return 'સેવાઓ';
-      case AppLanguage.tamil:
-        return 'சேவைகள்';
-      case AppLanguage.telugu:
-        return 'సేవలు';
-      case AppLanguage.kannada:
-        return 'ಸೇವೆಗಳು';
-      case AppLanguage.bengali:
-        return 'সেবাসমূহ';
-      case AppLanguage.english:
-        return 'Services';
+  String statusLabel(ComplaintStatus s) {
+    switch (s) {
+      case ComplaintStatus.pending:
+        return tr('stat_pending');
+      case ComplaintStatus.inProgress:
+        return tr('stat_in_progress');
+      case ComplaintStatus.resolved:
+        return tr('stat_resolved');
     }
   }
 
-  String get profileTab {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'प्रोफ़ाइल';
-      case AppLanguage.marathi:
-        return 'प्रोफाइल';
-      case AppLanguage.gujarati:
-        return 'પ્રોફાઇલ';
-      case AppLanguage.tamil:
-        return 'சுயவிவரம்';
-      case AppLanguage.telugu:
-        return 'ప్రొఫైల్';
-      case AppLanguage.kannada:
-        return 'ಪ್ರೊಫೈಲ್';
-      case AppLanguage.bengali:
-        return 'প্রোফাইল';
-      case AppLanguage.english:
-        return 'Profile';
+  String categoryLabel(ComplaintCategory c) {
+    switch (c) {
+      case ComplaintCategory.plumbing:
+        return tr('cat_plumbing');
+      case ComplaintCategory.electrical:
+        return tr('cat_electrical');
+      case ComplaintCategory.security:
+        return tr('cat_security');
+      case ComplaintCategory.housekeeping:
+        return tr('cat_housekeeping');
+      case ComplaintCategory.parking:
+        return tr('cat_parking');
+      case ComplaintCategory.lift:
+        return tr('cat_lift');
+      case ComplaintCategory.noise:
+        return tr('cat_noise');
     }
   }
 
-  String get overviewTab {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'सारांश';
-      case AppLanguage.marathi:
-        return 'आढावा';
-      case AppLanguage.gujarati:
-        return 'સારાંશ';
-      case AppLanguage.tamil:
-        return 'மேலோட்டம்';
-      case AppLanguage.telugu:
-        return 'సారాంశం';
-      case AppLanguage.kannada:
-        return 'ಅವಲೋಕನ';
-      case AppLanguage.bengali:
-        return 'সংক্ষিপ্ত';
-      case AppLanguage.english:
-        return 'Overview';
+  String txTypeLabel(TransactionType t) =>
+      t == TransactionType.income ? tr('tx_income') : tr('tx_expense');
+
+  String parkingStatusLabel(ParkingStatus s) {
+    switch (s) {
+      case ParkingStatus.occupied:
+        return tr('pk_occupied');
+      case ParkingStatus.vacant:
+        return tr('pk_vacant');
+      case ParkingStatus.visitor:
+        return tr('pk_visitor');
     }
   }
 
-  String get operationsTab {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'प्रबंधन';
-      case AppLanguage.marathi:
-        return 'व्यवस्थापन';
-      case AppLanguage.gujarati:
-        return 'સંચાલન';
-      case AppLanguage.tamil:
-        return 'செயல்பாடு';
-      case AppLanguage.telugu:
-        return 'నిర్వహణ';
-      case AppLanguage.kannada:
-        return 'ನಿರ್ವಹಣೆ';
-      case AppLanguage.bengali:
-        return 'পরিচালনা';
-      case AppLanguage.english:
-        return 'Operations';
+  String vehicleTypeLabel(VehicleType v) {
+    switch (v) {
+      case VehicleType.fourWheeler:
+        return tr('vt_4w');
+      case VehicleType.twoWheeler:
+        return tr('vt_2w');
+      case VehicleType.ev:
+        return tr('vt_ev');
     }
   }
 
-  String get analyticsTab {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'विश्लेषण';
-      case AppLanguage.marathi:
-        return 'विश्लेषण';
-      case AppLanguage.gujarati:
-        return 'વિશ્લેષણ';
-      case AppLanguage.tamil:
-        return 'பகுப்பாய்வு';
-      case AppLanguage.telugu:
-        return 'విశ్లేషణ';
-      case AppLanguage.kannada:
-        return 'ವಿಶ್ಲೇಷಣೆ';
-      case AppLanguage.bengali:
-        return 'বিশ্লেষণ';
-      case AppLanguage.english:
-        return 'Analytics';
+  String listingTypeLabel(ListingType l) =>
+      l == ListingType.sale ? tr('lst_sale') : tr('lst_rent');
+
+  String staffRoleLabel(StaffRole r) {
+    switch (r) {
+      case StaffRole.securityGuard:
+        return tr('stf_guard');
+      case StaffRole.supervisor:
+        return tr('stf_supervisor');
+      case StaffRole.housekeeping:
+        return tr('stf_housekeeping');
+      case StaffRole.electrician:
+        return tr('stf_electrician');
+      case StaffRole.plumber:
+        return tr('stf_plumber');
+      case StaffRole.gardener:
+        return tr('stf_gardener');
     }
   }
 
-  String get announcementsTitle {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'सोसाइटी सूचनाएं';
-      case AppLanguage.marathi:
-        return 'सोसायटी सूचना';
-      case AppLanguage.gujarati:
-        return 'સોસાયટી સૂચનાઓ';
-      case AppLanguage.tamil:
-        return 'சொசைட்டி அறிவிப்புகள்';
-      case AppLanguage.telugu:
-        return 'సొసైటీ ప్రకటనలు';
-      case AppLanguage.kannada:
-        return 'ಸೊಸೈಟಿ ಪ್ರಕಟಣೆಗಳು';
-      case AppLanguage.bengali:
-        return 'সোসাইটি ঘোষণা';
+  /// Looks up localized dummy record content by [key], falling back to [fallback]
+  /// for English or newly created user-typed records.
+  String dummy(String key, String fallback) {
+    if (lang == AppLanguage.english) return fallback;
+    final map = _dummyMapFor(lang);
+    return map[key] ?? fallback;
+  }
+
+  static Map<String, String> _dummyMapFor(AppLanguage language) {
+    switch (language) {
       case AppLanguage.english:
-        return 'Society Announcements';
+        return const {};
+      case AppLanguage.hindi:
+        return hiDummyContent;
+      case AppLanguage.marathi:
+        return mrDummyContent;
+      case AppLanguage.gujarati:
+        return guDummyContent;
+      case AppLanguage.tamil:
+        return taDummyContent;
+      case AppLanguage.telugu:
+        return teDummyContent;
+      case AppLanguage.kannada:
+        return knDummyContent;
+      case AppLanguage.bengali:
+        return bnDummyContent;
     }
   }
 
-  String get quickAccessTitle {
-    switch (lang) {
-      case AppLanguage.hindi:
-        return 'त्वरित सेवाएं';
-      case AppLanguage.marathi:
-        return 'जलद सेवा';
-      case AppLanguage.gujarati:
-        return 'ઝડપી સેવાઓ';
-      case AppLanguage.tamil:
-        return 'விரைவு அணுகல்';
-      case AppLanguage.telugu:
-        return 'త్వరిత సేవలు';
-      case AppLanguage.kannada:
-        return 'ತ್ವರಿತ ಸೇವೆಗಳು';
-      case AppLanguage.bengali:
-        return 'দ্রুত সেবা';
-      case AppLanguage.english:
-        return 'Quick Access';
-    }
+  /// Translates common domain tags stored in dummy data (e.g. 'Maintenance', 'Cook').
+  String term(String raw) {
+    const uiMap = {
+      'Meeting': 'term_meeting',
+      'Maintenance': 'term_maintenance',
+      'Event': 'term_event',
+      'Security': 'term_security',
+      'Electricity': 'term_electricity',
+      'Lift AMC': 'term_lift_amc',
+      'Housekeeping': 'cat_housekeeping',
+      'Amenities': 'term_amenities',
+      'Repairs': 'term_repairs',
+      'Public Emergency': 'term_public_emergency',
+      'Society Helpdesk': 'term_society_helpdesk',
+      'Medical': 'term_medical',
+      'Utility': 'term_utility',
+      'House Maid': 'term_house_maid',
+      'Cook': 'term_cook',
+      'Driver': 'term_driver',
+      'Nanny': 'term_nanny',
+      'Car Cleaner': 'term_car_cleaner',
+      'Unfurnished': 'term_unfurnished',
+      'Semi-Furnished': 'term_semi_furnished',
+      'Fully Furnished': 'term_fully_furnished',
+      'All Residents': 'term_all_residents',
+    };
+    final uiKey = uiMap[raw];
+    if (uiKey != null) return tr(uiKey);
+
+    const dummyKeyMap = {
+      'Wing A & B': 'ann_2.aud',
+      'Vehicle Owners': 'ann_4.aud',
+      'Priya Deshmukh (Secretary)': 'ann_1.author',
+      'Rajesh Kulkarni (Treasurer)': 'ann_2.author',
+      'Cultural Committee': 'ann_3.author',
+      'Security Sub-Committee': 'ann_4.author',
+      'December 2026': 'month_dec_2026',
+      'November 2026': 'month_nov_2026',
+      'Basement P1': 'level_Basement P1',
+      'Basement P2': 'level_Basement P2',
+      'Stilt Wing A': 'level_Stilt Wing A',
+      'Main Gate Visitor Zone': 'level_Main Gate Visitor Zone',
+      'Day (07:00 AM - 07:00 PM)': 'shift_day',
+      'Night (07:00 PM - 07:00 AM)': 'shift_night',
+      'Morning (09:00 AM - 06:00 PM)': 'shift_morning',
+      'Morning (07:30 AM - 03:30 PM)': 'shift_hk',
+      'Aadhaar + Police Verified': 'id_aadhaar_police',
+      'Aadhaar Verified': 'id_aadhaar',
+      'Aadhaar Pending Review': 'id_pending',
+    };
+    final dKey = dummyKeyMap[raw];
+    if (dKey != null) return dummy(dKey, raw);
+    return raw;
   }
 }

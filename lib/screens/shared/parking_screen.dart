@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/parking_model.dart';
@@ -20,29 +21,30 @@ class _ParkingScreenState extends State<ParkingScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final canManage = widget.allowManagement || state.isCommittee;
     final userFlat = state.currentUser?.flatNumber ?? 'A-402';
 
     final mySlots =
-        state.parkingSlots.where((s) => s.allocatedFlat == userFlat).toList();
+        state.parkingSlots.where((slot) => slot.allocatedFlat == userFlat).toList();
 
-    final filtered = state.parkingSlots.where((s) {
+    final filtered = state.parkingSlots.where((slot) {
       if (_filterStatus == null) return true;
-      return s.status == _filterStatus;
+      return slot.status == _filterStatus;
     }).toList();
 
     final vacantCount =
-        state.parkingSlots.where((s) => s.status == ParkingStatus.vacant).length;
+        state.parkingSlots.where((slot) => slot.status == ParkingStatus.vacant).length;
     final visitorCount =
-        state.parkingSlots.where((s) => s.status == ParkingStatus.visitor).length;
+        state.parkingSlots.where((slot) => slot.status == ParkingStatus.visitor).length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Parking Information')),
+      appBar: AppBar(title: Text(s.tr('parking_information'))),
       floatingActionButton: canManage
           ? FloatingActionButton.extended(
-              onPressed: () => _showAddSlotModal(context),
+              onPressed: () => _showAddSlotModal(context, s),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add Slot'),
+              label: Text(s.tr('add_slot')),
             )
           : null,
       body: ListView(
@@ -52,7 +54,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
             children: [
               Expanded(
                 child: StatCard(
-                  title: 'Total Slots',
+                  title: s.tr('total_slots'),
                   value: '${state.parkingSlots.length}',
                   icon: Icons.local_parking_rounded,
                   accentColor: AppTheme.navyPrimary,
@@ -61,7 +63,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: StatCard(
-                  title: 'Vacant',
+                  title: s.tr('vacant'),
                   value: '$vacantCount',
                   icon: Icons.check_circle_outline,
                   accentColor: AppTheme.success,
@@ -70,7 +72,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: StatCard(
-                  title: 'Visitor Bays',
+                  title: s.tr('visitor_bays'),
                   value: '$visitorCount',
                   icon: Icons.directions_car_outlined,
                   accentColor: AppTheme.skySecondary,
@@ -80,7 +82,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
           ),
           if (!canManage && mySlots.isNotEmpty) ...[
             const SizedBox(height: 18),
-            SectionHeader(title: 'My Allotted Slots ($userFlat)'),
+            SectionHeader(title: '${s.tr('my_allotted_slots')} ($userFlat)'),
             const SizedBox(height: 8),
             ...mySlots.map((slot) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -110,7 +112,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${slot.slotCode} • ${slot.level}',
+                                '${slot.slotCode} • ${s.term(slot.level)}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   color: AppTheme.navyPrimary,
@@ -128,7 +130,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                           ),
                         ),
                         StatusBadge(
-                          label: slot.vehicleType.label,
+                          label: s.vehicleTypeLabel(slot.vehicleType),
                           textColor: AppTheme.navyPrimary,
                           bgColor: Colors.white,
                         ),
@@ -138,19 +140,19 @@ class _ParkingScreenState extends State<ParkingScreen> {
                 )),
           ],
           const SizedBox(height: 14),
-          const SectionHeader(title: 'All Society Parking Bays'),
+          SectionHeader(title: s.tr('all_parking_bays')),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             children: [
               ChoiceChip(
-                label: const Text('All'),
+                label: Text(s.tr('all')),
                 selected: _filterStatus == null,
                 onSelected: (_) => setState(() => _filterStatus = null),
               ),
               ...ParkingStatus.values.map(
                 (st) => ChoiceChip(
-                  label: Text(st.label),
+                  label: Text(s.parkingStatusLabel(st)),
                   selected: _filterStatus == st,
                   onSelected: (_) => setState(() => _filterStatus = st),
                 ),
@@ -162,7 +164,8 @@ class _ParkingScreenState extends State<ParkingScreen> {
             (slot) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: AppCard(
-                onTap: canManage ? () => _showAllocateModal(context, slot) : null,
+                onTap:
+                    canManage ? () => _showAllocateModal(context, slot, s) : null,
                 child: Row(
                   children: [
                     Container(
@@ -186,7 +189,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${slot.slotCode} (${slot.vehicleType.label})',
+                            '${slot.slotCode} (${s.vehicleTypeLabel(slot.vehicleType)})',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               color: AppTheme.navyPrimary,
@@ -196,7 +199,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                           Text(
                             slot.status == ParkingStatus.occupied
                                 ? '${slot.allocatedFlat} • ${slot.ownerName} • ${slot.vehicleNumber ?? ''}'
-                                : '${slot.level} • Available for ${slot.status == ParkingStatus.visitor ? 'Visitors' : 'Allocation'}',
+                                : '${s.term(slot.level)} • ${s.tr('available_for')} ${slot.status == ParkingStatus.visitor ? s.tr('visitors') : s.tr('allocation')}',
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: AppTheme.textSecondary,
@@ -210,15 +213,15 @@ class _ParkingScreenState extends State<ParkingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         StatusBadge(
-                          label: slot.status.label,
+                          label: s.parkingStatusLabel(slot.status),
                           textColor: _statusColor(slot.status),
                           bgColor: _statusBg(slot.status),
                         ),
                         if (canManage) ...[
                           const SizedBox(height: 4),
-                          const Text(
-                            'Tap to Manage',
-                            style: TextStyle(
+                          Text(
+                            s.tr('tap_to_manage'),
+                            style: const TextStyle(
                               fontSize: 11,
                               color: AppTheme.skySecondary,
                               fontWeight: FontWeight.w600,
@@ -237,8 +240,8 @@ class _ParkingScreenState extends State<ParkingScreen> {
     );
   }
 
-  Color _statusColor(ParkingStatus s) {
-    switch (s) {
+  Color _statusColor(ParkingStatus st) {
+    switch (st) {
       case ParkingStatus.occupied:
         return AppTheme.navyPrimary;
       case ParkingStatus.vacant:
@@ -248,8 +251,8 @@ class _ParkingScreenState extends State<ParkingScreen> {
     }
   }
 
-  Color _statusBg(ParkingStatus s) {
-    switch (s) {
+  Color _statusBg(ParkingStatus st) {
+    switch (st) {
       case ParkingStatus.occupied:
         return AppTheme.borderLight;
       case ParkingStatus.vacant:
@@ -259,7 +262,8 @@ class _ParkingScreenState extends State<ParkingScreen> {
     }
   }
 
-  void _showAllocateModal(BuildContext context, ParkingSlotModel slot) {
+  void _showAllocateModal(
+      BuildContext context, ParkingSlotModel slot, AppStrings s) {
     final formKey = GlobalKey<FormState>();
     final flatCtrl = TextEditingController(text: slot.allocatedFlat ?? '');
     final ownerCtrl = TextEditingController(text: slot.ownerName ?? '');
@@ -289,7 +293,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Manage Slot ${slot.slotCode}',
+                    '${s.tr('manage_slot')} ${slot.slotCode}',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -299,9 +303,10 @@ class _ParkingScreenState extends State<ParkingScreen> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<ParkingStatus>(
                     initialValue: status,
-                    decoration: const InputDecoration(labelText: 'Slot Status'),
+                    decoration: InputDecoration(labelText: s.tr('slot_status')),
                     items: ParkingStatus.values
-                        .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
+                        .map((st) => DropdownMenuItem(
+                            value: st, child: Text(s.parkingStatusLabel(st))))
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setSheet(() => status = v);
@@ -311,25 +316,32 @@ class _ParkingScreenState extends State<ParkingScreen> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: flatCtrl,
-                      validator: (v) => Validators.requiredField(v, 'Flat No'),
-                      decoration: const InputDecoration(labelText: 'Flat Number'),
+                      validator: (v) =>
+                          Validators.requiredField(v, s.tr('flat_number'), s),
+                      decoration:
+                          InputDecoration(labelText: s.tr('flat_number')),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: ownerCtrl,
-                      validator: (v) => Validators.requiredField(v, 'Owner Name'),
-                      decoration: const InputDecoration(labelText: 'Resident Name'),
+                      validator: (v) =>
+                          Validators.requiredField(v, s.tr('resident_name'), s),
+                      decoration:
+                          InputDecoration(labelText: s.tr('resident_name')),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: numCtrl,
-                      validator: (v) => Validators.requiredField(v, 'Vehicle No'),
-                      decoration: const InputDecoration(labelText: 'Vehicle Number'),
+                      validator: (v) =>
+                          Validators.requiredField(v, s.tr('vehicle_number'), s),
+                      decoration:
+                          InputDecoration(labelText: s.tr('vehicle_number')),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: modelCtrl,
-                      decoration: const InputDecoration(labelText: 'Vehicle Model'),
+                      decoration:
+                          InputDecoration(labelText: s.tr('vehicle_model')),
                     ),
                   ],
                   const SizedBox(height: 18),
@@ -349,10 +361,12 @@ class _ParkingScreenState extends State<ParkingScreen> {
                       );
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Updated slot ${slot.slotCode}')),
+                        SnackBar(
+                            content:
+                                Text('${s.tr('slot_updated')} ${slot.slotCode}')),
                       );
                     },
-                    child: const Text('Update Allocation'),
+                    child: Text(s.tr('update_allocation')),
                   ),
                 ],
               ),
@@ -363,7 +377,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
     );
   }
 
-  void _showAddSlotModal(BuildContext context) {
+  void _showAddSlotModal(BuildContext context, AppStrings s) {
     final formKey = GlobalKey<FormState>();
     final codeCtrl = TextEditingController();
     final levelCtrl = TextEditingController(text: 'Basement P2');
@@ -389,9 +403,9 @@ class _ParkingScreenState extends State<ParkingScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Add New Parking Slot',
-                  style: TextStyle(
+                Text(
+                  s.tr('add_parking_slot'),
+                  style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.navyPrimary,
@@ -400,24 +414,27 @@ class _ParkingScreenState extends State<ParkingScreen> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: codeCtrl,
-                  validator: (v) => Validators.requiredField(v, 'Slot Code'),
-                  decoration: const InputDecoration(
-                    labelText: 'Slot Code',
+                  validator: (v) =>
+                      Validators.requiredField(v, s.tr('slot_code'), s),
+                  decoration: InputDecoration(
+                    labelText: s.tr('slot_code'),
                     hintText: 'e.g. P2-209',
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: levelCtrl,
-                  validator: (v) => Validators.requiredField(v, 'Zone/Level'),
-                  decoration: const InputDecoration(labelText: 'Zone / Level'),
+                  validator: (v) =>
+                      Validators.requiredField(v, s.tr('zone_level'), s),
+                  decoration: InputDecoration(labelText: s.tr('zone_level')),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<VehicleType>(
                   initialValue: vType,
-                  decoration: const InputDecoration(labelText: 'Vehicle Type'),
+                  decoration: InputDecoration(labelText: s.tr('vehicle_type')),
                   items: VehicleType.values
-                      .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
+                      .map((t) => DropdownMenuItem(
+                          value: t, child: Text(s.vehicleTypeLabel(t))))
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setSheet(() => vType = v);
@@ -434,7 +451,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                     );
                     Navigator.pop(ctx);
                   },
-                  child: const Text('Create Parking Slot'),
+                  child: Text(s.tr('create_parking_slot')),
                 ),
               ],
             ),

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../../core/constants/app_constants.dart';
 import '../../services/state_scope.dart';
 import '../shared/emergency_contacts_screen.dart';
 import '../shared/profile_screen.dart';
@@ -19,17 +18,17 @@ class ResidentShell extends StatefulWidget {
 class _ResidentShellState extends State<ResidentShell> {
   int _tabIndex = 0;
 
-  static const _titles = [
-    AppConstants.appName,
-    'Complaints & Tracking',
-    'AI Society Assistant',
-    'Society Services',
-    'Resident Profile',
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final strings = StateScope.of(context).strings;
+    final s = StateScope.of(context).strings;
+    final titles = [
+      s.tr('app_name'),
+      s.tr('title_complaints_tracking'),
+      s.tr('title_ai_assistant'),
+      s.tr('title_society_services'),
+      s.tr('title_resident_profile'),
+    ];
+
     final screens = [
       ResidentHomeScreen(onSwitchTab: (i) => setState(() => _tabIndex = i)),
       const ResidentComplaintsScreen(),
@@ -40,10 +39,10 @@ class _ResidentShellState extends State<ResidentShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_tabIndex]),
+        title: Text(titles[_tabIndex]),
         actions: [
           IconButton(
-            tooltip: 'AI Document Search',
+            tooltip: s.tr('ai_doc_search'),
             icon: const Icon(Icons.manage_search_rounded),
             onPressed: () {
               Navigator.of(context).push(
@@ -52,7 +51,7 @@ class _ResidentShellState extends State<ResidentShell> {
             },
           ),
           IconButton(
-            tooltip: 'Emergency Contacts',
+            tooltip: s.tr('emergency_contacts'),
             icon: const Icon(Icons.emergency_outlined),
             onPressed: () {
               Navigator.of(context).push(
@@ -70,27 +69,27 @@ class _ResidentShellState extends State<ResidentShell> {
           NavigationDestination(
             icon: const Icon(Icons.home_outlined),
             selectedIcon: const Icon(Icons.home_rounded),
-            label: strings.homeTab,
+            label: s.homeTab,
           ),
           NavigationDestination(
             icon: const Icon(Icons.report_problem_outlined),
             selectedIcon: const Icon(Icons.report_problem_rounded),
-            label: strings.complaintsTab,
+            label: s.complaintsTab,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.smart_toy_outlined),
-            selectedIcon: Icon(Icons.smart_toy_rounded),
-            label: 'AI Hub',
+          NavigationDestination(
+            icon: const Icon(Icons.smart_toy_outlined),
+            selectedIcon: const Icon(Icons.smart_toy_rounded),
+            label: s.aiHubTab,
           ),
           NavigationDestination(
             icon: const Icon(Icons.grid_view_outlined),
             selectedIcon: const Icon(Icons.grid_view_rounded),
-            label: strings.servicesTab,
+            label: s.servicesTab,
           ),
           NavigationDestination(
             icon: const Icon(Icons.person_outline_rounded),
             selectedIcon: const Icon(Icons.person_rounded),
-            label: strings.profileTab,
+            label: s.profileTab,
           ),
         ],
       ),

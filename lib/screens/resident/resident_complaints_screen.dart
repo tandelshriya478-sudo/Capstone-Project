@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/complaint_model.dart';
@@ -23,6 +24,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final userFlat = state.currentUser?.flatNumber ?? 'A-402';
 
     final list = state.complaints.where((c) {
@@ -31,7 +33,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
       return true;
     }).toList();
 
-    final content = Column(
+    return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -40,18 +42,20 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
               Expanded(
                 child: SegmentedButton<bool>(
                   segments: [
-                    ButtonSegment(value: true, label: Text('My Flat ($userFlat)')),
-                    const ButtonSegment(value: false, label: Text('All Society')),
+                    ButtonSegment(
+                        value: true, label: Text('${s.tr('my_flat')} ($userFlat)')),
+                    ButtonSegment(
+                        value: false, label: Text(s.tr('all_society'))),
                   ],
                   selected: {_onlyMyFlat},
-                  onSelectionChanged: (s) => setState(() => _onlyMyFlat = s.first),
+                  onSelectionChanged: (set) => setState(() => _onlyMyFlat = set.first),
                 ),
               ),
               const SizedBox(width: 10),
               FilledButton.icon(
-                onPressed: () => _showNewComplaintModal(context),
+                onPressed: () => _showNewComplaintModal(context, s),
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Raise'),
+                label: Text(s.tr('raise')),
               ),
             ],
           ),
@@ -63,7 +67,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
             scrollDirection: Axis.horizontal,
             children: [
               ChoiceChip(
-                label: const Text('All'),
+                label: Text(s.tr('all')),
                 selected: _statusFilter == null,
                 onSelected: (_) => setState(() => _statusFilter = null),
               ),
@@ -72,7 +76,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                 (st) => Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(st.label),
+                    label: Text(s.statusLabel(st)),
                     selected: _statusFilter == st,
                     onSelected: (_) => setState(() => _statusFilter = st),
                   ),
@@ -83,10 +87,10 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
         ),
         Expanded(
           child: list.isEmpty
-              ? const EmptyStateView(
+              ? EmptyStateView(
                   icon: Icons.check_circle_outline_rounded,
-                  title: 'No Complaints Found',
-                  subtitle: 'Tap "Raise" to register a new complaint.',
+                  title: s.tr('no_complaints'),
+                  subtitle: s.tr('tap_raise_sub'),
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -95,7 +99,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                   itemBuilder: (_, idx) {
                     final c = list[idx];
                     return AppCard(
-                      onTap: () => _showTrackerSheet(context, c),
+                      onTap: () => _showTrackerSheet(context, c, s),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -111,13 +115,13 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                               ),
                               const SizedBox(width: 8),
                               StatusBadge(
-                                label: c.category.label,
+                                label: s.categoryLabel(c.category),
                                 textColor: AppTheme.navyPrimary,
                                 bgColor: AppTheme.scaffoldBg,
                               ),
                               const Spacer(),
                               StatusBadge(
-                                label: c.priority.label,
+                                label: s.priorityLabel(c.priority),
                                 textColor: AppFormatters.priorityColor(c.priority),
                                 bgColor: AppFormatters.priorityBg(c.priority),
                               ),
@@ -125,7 +129,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            c.title,
+                            s.dummy('${c.id}.title', c.title),
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
@@ -134,7 +138,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            c.description,
+                            s.dummy('${c.id}.desc', c.description),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -146,13 +150,13 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                           Row(
                             children: [
                               StatusBadge(
-                                label: c.status.label,
+                                label: s.statusLabel(c.status),
                                 textColor: AppFormatters.statusColor(c.status),
                                 bgColor: AppFormatters.statusBg(c.status),
                               ),
                               const Spacer(),
                               Text(
-                                '${c.flatNumber} • ${AppFormatters.relativeTime(c.createdAt)}',
+                                '${c.flatNumber} • ${AppFormatters.relativeTime(c.createdAt, s)}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppTheme.textMuted,
@@ -168,12 +172,10 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
         ),
       ],
     );
-
-    if (widget.embedded) return content;
-    return content;
   }
 
-  void _showTrackerSheet(BuildContext context, ComplaintModel c) {
+  void _showTrackerSheet(
+      BuildContext context, ComplaintModel c, AppStrings s) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -197,13 +199,13 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                 ),
                 const SizedBox(width: 10),
                 StatusBadge(
-                  label: '${c.priority.label} Priority',
+                  label: '${s.priorityLabel(c.priority)} ${s.tr('priority_suffix')}',
                   textColor: AppFormatters.priorityColor(c.priority),
                   bgColor: AppFormatters.priorityBg(c.priority),
                 ),
                 const Spacer(),
                 StatusBadge(
-                  label: c.status.label,
+                  label: s.statusLabel(c.status),
                   textColor: AppFormatters.statusColor(c.status),
                   bgColor: AppFormatters.statusBg(c.status),
                 ),
@@ -211,7 +213,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              c.title,
+              s.dummy('${c.id}.title', c.title),
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
@@ -220,7 +222,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              c.description,
+              s.dummy('${c.id}.desc', c.description),
               style: const TextStyle(
                 fontSize: 14,
                 color: AppTheme.textSecondary,
@@ -228,29 +230,34 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Resolution Progress',
-              style: TextStyle(
+            Text(
+              s.tr('resolution_progress'),
+              style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 color: AppTheme.navyPrimary,
               ),
             ),
             const SizedBox(height: 10),
-            _stepTile('Ticket Registered', AppFormatters.shortDate(c.createdAt), true),
             _stepTile(
-              'Assigned & In Progress',
-              c.assignedTo ?? 'Awaiting Committee Assignment',
+                s.tr('ticket_registered'), AppFormatters.shortDate(c.createdAt), true),
+            _stepTile(
+              s.tr('assigned_in_progress'),
+              c.assignedTo != null
+                  ? s.dummy('${c.id}.assigned', c.assignedTo!)
+                  : s.tr('awaiting_assignment'),
               c.status != ComplaintStatus.pending,
             ),
             _stepTile(
-              'Resolved',
-              c.committeeRemark ?? 'Pending final closure',
+              s.tr('resolved'),
+              c.committeeRemark != null
+                  ? s.dummy('${c.id}.remark', c.committeeRemark!)
+                  : s.tr('pending_closure'),
               c.status == ComplaintStatus.resolved,
             ),
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
+              child: Text(s.tr('close')),
             ),
           ],
         ),
@@ -292,7 +299,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
     );
   }
 
-  void _showNewComplaintModal(BuildContext context) {
+  void _showNewComplaintModal(BuildContext context, AppStrings s) {
     final formKey = GlobalKey<FormState>();
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
@@ -321,9 +328,9 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Register New Complaint',
-                    style: TextStyle(
+                  Text(
+                    s.tr('register_complaint'),
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.navyPrimary,
@@ -332,9 +339,10 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: titleCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Subject'),
-                    decoration: const InputDecoration(
-                      labelText: 'Complaint Subject',
+                    validator: (v) => Validators.requiredField(
+                        v, s.tr('complaint_subject'), s),
+                    decoration: InputDecoration(
+                      labelText: s.tr('complaint_subject'),
                       hintText: 'e.g. Water leakage near lift lobby',
                     ),
                   ),
@@ -342,9 +350,10 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                   TextFormField(
                     controller: descCtrl,
                     maxLines: 3,
-                    validator: (v) => Validators.requiredField(v, 'Description'),
-                    decoration: const InputDecoration(
-                      labelText: 'Detailed Description',
+                    validator: (v) => Validators.requiredField(
+                        v, s.tr('detailed_description'), s),
+                    decoration: InputDecoration(
+                      labelText: s.tr('detailed_description'),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -363,14 +372,14 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                         });
                       },
                       icon: const Icon(Icons.auto_awesome_rounded, size: 17),
-                      label: const Text('AI Auto-Detect Category & Priority'),
+                      label: Text(s.tr('ai_auto_detect')),
                     ),
                   ),
                   if (aiSuggested)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
-                        'AI Suggested: ${category.label} • ${priority.label} Priority',
+                        '${s.tr('ai_suggested')}: ${s.categoryLabel(category)} • ${s.priorityLabel(priority)}',
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppTheme.skySecondary,
@@ -381,9 +390,10 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<ComplaintCategory>(
                     initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Category'),
+                    decoration: InputDecoration(labelText: s.tr('category')),
                     items: ComplaintCategory.values
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
+                        .map((c) => DropdownMenuItem(
+                            value: c, child: Text(s.categoryLabel(c))))
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setSheet(() => category = v);
@@ -392,9 +402,10 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<ComplaintPriority>(
                     initialValue: priority,
-                    decoration: const InputDecoration(labelText: 'Priority'),
+                    decoration: InputDecoration(labelText: s.tr('priority')),
                     items: ComplaintPriority.values
-                        .map((p) => DropdownMenuItem(value: p, child: Text(p.label)))
+                        .map((p) => DropdownMenuItem(
+                            value: p, child: Text(s.priorityLabel(p))))
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setSheet(() => priority = v);
@@ -412,12 +423,10 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                       );
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Complaint registered & ticket created!'),
-                        ),
+                        SnackBar(content: Text(s.tr('complaint_submitted'))),
                       );
                     },
-                    child: const Text('Submit Complaint'),
+                    child: Text(s.tr('submit_complaint')),
                   ),
                 ],
               ),

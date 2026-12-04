@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/document_model.dart';
@@ -33,6 +34,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final canManage = widget.allowManagement || state.isCommittee;
 
     final filtered = state.documents.where((d) {
@@ -42,10 +44,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('MOM, AGM & Event Docs'),
+        title: Text(s.tr('mom_agm_event_docs')),
         actions: [
           IconButton(
-            tooltip: 'AI Document Search',
+            tooltip: s.tr('ai_doc_search'),
             icon: const Icon(Icons.manage_search_rounded),
             onPressed: () {
               Navigator.of(context).push(
@@ -57,9 +59,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       ),
       floatingActionButton: canManage
           ? FloatingActionButton.extended(
-              onPressed: () => _showUploadModal(context),
+              onPressed: () => _showUploadModal(context, s),
               icon: const Icon(Icons.upload_file_rounded),
-              label: const Text('Upload Doc'),
+              label: Text(s.tr('upload_doc')),
             )
           : null,
       body: Column(
@@ -71,7 +73,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               scrollDirection: Axis.horizontal,
               children: [
                 ChoiceChip(
-                  label: const Text('All'),
+                  label: Text(s.tr('all')),
                   selected: _selectedType == null,
                   onSelected: (_) => setState(() => _selectedType = null),
                 ),
@@ -80,7 +82,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   (type) => Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(type.label),
+                      label: Text(s.docTypeLabel(type)),
                       selected: _selectedType == type,
                       onSelected: (_) => setState(() => _selectedType = type),
                     ),
@@ -91,10 +93,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           ),
           Expanded(
             child: filtered.isEmpty
-                ? const EmptyStateView(
+                ? EmptyStateView(
                     icon: Icons.folder_open_rounded,
-                    title: 'No Documents Found',
-                    subtitle: 'No MOM, AGM, or Event letters in this category.',
+                    title: s.tr('no_documents_found'),
+                    subtitle: s.tr('no_docs_category'),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
@@ -127,7 +129,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                   Row(
                                     children: [
                                       StatusBadge(
-                                        label: doc.type.label,
+                                        label: s.docTypeLabel(doc.type),
                                         textColor: AppTheme.navyPrimary,
                                         bgColor: AppTheme.skySoft,
                                       ),
@@ -143,7 +145,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    doc.title,
+                                    s.dummy('${doc.id}.title', doc.title),
                                     style: const TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
@@ -152,7 +154,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    doc.summary,
+                                    s.dummy('${doc.id}.sum', doc.summary),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -182,8 +184,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                                 .deleteDocument(doc.id);
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
-                                              const SnackBar(
-                                                content: Text('Document removed'),
+                                              SnackBar(
+                                                content: Text(
+                                                    s.tr('document_removed')),
                                               ),
                                             );
                                           },
@@ -217,7 +220,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
-  void _showUploadModal(BuildContext context) {
+  void _showUploadModal(BuildContext context, AppStrings s) {
     final formKey = GlobalKey<FormState>();
     final titleCtrl = TextEditingController();
     final summaryCtrl = TextEditingController();
@@ -247,9 +250,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Upload Society Document (UI)',
-                    style: TextStyle(
+                  Text(
+                    s.tr('upload_society_doc'),
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.navyPrimary,
@@ -258,9 +261,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   const SizedBox(height: 14),
                   DropdownButtonFormField<DocumentType>(
                     initialValue: selectedType,
-                    decoration: const InputDecoration(labelText: 'Document Type'),
+                    decoration:
+                        InputDecoration(labelText: s.tr('document_type')),
                     items: DocumentType.values
-                        .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
+                        .map((t) => DropdownMenuItem(
+                            value: t, child: Text(s.docTypeLabel(t))))
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setSheet(() => selectedType = v);
@@ -269,38 +274,44 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: titleCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Title'),
-                    decoration: const InputDecoration(labelText: 'Document Title'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('document_title'), s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('document_title')),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: fileCtrl,
-                    validator: (v) => Validators.requiredField(v, 'File name'),
-                    decoration: const InputDecoration(
-                      labelText: 'Selected PDF / File Name',
-                      prefixIcon: Icon(Icons.attach_file_rounded),
+                    validator: (v) => Validators.requiredField(
+                        v, s.tr('selected_file_name'), s),
+                    decoration: InputDecoration(
+                      labelText: s.tr('selected_file_name'),
+                      prefixIcon: const Icon(Icons.attach_file_rounded),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: summaryCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Summary'),
-                    decoration: const InputDecoration(labelText: 'Short Summary'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('short_summary'), s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('short_summary')),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: contentCtrl,
                     maxLines: 3,
-                    validator: (v) => Validators.requiredField(v, 'Content'),
-                    decoration: const InputDecoration(
-                      labelText: 'Document Content / Key Points',
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('document_content'), s),
+                    decoration: InputDecoration(
+                      labelText: s.tr('document_content'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: tagsCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'AI Search Tags (comma separated)',
+                    decoration: InputDecoration(
+                      labelText: s.tr('ai_search_tags'),
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -322,13 +333,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       );
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Document uploaded & indexed for AI search!'),
+                        SnackBar(
+                          content: Text(s.tr('doc_uploaded_indexed')),
                         ),
                       );
                     },
                     icon: const Icon(Icons.cloud_upload_rounded),
-                    label: const Text('Upload Document'),
+                    label: Text(s.tr('upload_document')),
                   ),
                 ],
               ),
@@ -341,6 +352,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 }
 
 void showDocumentPreviewSheet(BuildContext context, SocietyDocumentModel doc) {
+  final s = StateScope.read(context).strings;
+
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -361,7 +374,7 @@ void showDocumentPreviewSheet(BuildContext context, SocietyDocumentModel doc) {
             Row(
               children: [
                 StatusBadge(
-                  label: doc.type.label,
+                  label: s.docTypeLabel(doc.type),
                   textColor: AppTheme.navyPrimary,
                   bgColor: AppTheme.skySoft,
                 ),
@@ -374,7 +387,7 @@ void showDocumentPreviewSheet(BuildContext context, SocietyDocumentModel doc) {
             ),
             const SizedBox(height: 12),
             Text(
-              doc.title,
+              s.dummy('${doc.id}.title', doc.title),
               style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
@@ -383,14 +396,15 @@ void showDocumentPreviewSheet(BuildContext context, SocietyDocumentModel doc) {
             ),
             const SizedBox(height: 6),
             Text(
-              'Uploaded by ${doc.uploadedBy} on ${AppFormatters.shortDate(doc.uploadedAt)}',
-              style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+              '${s.tr('uploaded_by')} ${doc.uploadedBy} • ${AppFormatters.shortDate(doc.uploadedAt)}',
+              style:
+                  const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 14),
             Text(
-              doc.content,
+              s.dummy('${doc.id}.cnt', doc.content),
               style: const TextStyle(
                 fontSize: 14.5,
                 height: 1.55,
@@ -402,9 +416,7 @@ void showDocumentPreviewSheet(BuildContext context, SocietyDocumentModel doc) {
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
-                children: doc.tags
-                    .map((t) => Chip(label: Text('#$t')))
-                    .toList(),
+                children: doc.tags.map((t) => Chip(label: Text('#$t'))).toList(),
               ),
             ],
             const SizedBox(height: 20),
@@ -412,11 +424,12 @@ void showDocumentPreviewSheet(BuildContext context, SocietyDocumentModel doc) {
               onPressed: () {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Simulated download: ${doc.fileName}')),
+                  SnackBar(
+                      content: Text('${s.tr('sim_download')}: ${doc.fileName}')),
                 );
               },
               icon: const Icon(Icons.download_rounded),
-              label: const Text('Download PDF (Simulated)'),
+              label: Text(s.tr('download_pdf_sim')),
             ),
           ],
         ),

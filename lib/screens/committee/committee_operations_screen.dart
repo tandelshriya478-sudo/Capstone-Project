@@ -16,6 +16,7 @@ class CommitteeOperationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final pendingWorkers =
         state.domesticWorkers.where((w) => !w.isVerified).length;
     final pendingProperties =
@@ -23,59 +24,61 @@ class CommitteeOperationsScreen extends StatelessWidget {
 
     final items = [
       _OperationItem(
-        title: 'Manage Announcements',
-        subtitle: 'Create, edit, pin & delete society notices',
-        badge: '${state.announcements.length} Active',
+        title: s.tr('op_announcements_title'),
+        subtitle: s.tr('op_announcements_sub'),
+        badge: '${state.announcements.length} ${s.tr('active_suffix')}',
         icon: Icons.campaign_rounded,
         color: AppTheme.navyPrimary,
         builder: (_) => const AnnouncementsScreen(allowManagement: true),
       ),
       _OperationItem(
-        title: 'MOM, AGM & Event Docs',
-        subtitle: 'Upload meeting minutes, AGM packs & letters',
-        badge: '${state.documents.length} Files',
+        title: s.tr('op_docs_title'),
+        subtitle: s.tr('op_docs_sub'),
+        badge: '${state.documents.length} ${s.tr('files_suffix')}',
         icon: Icons.upload_file_rounded,
         color: AppTheme.skySecondary,
         builder: (_) => const DocumentsScreen(allowManagement: true),
       ),
       _OperationItem(
-        title: 'Accounts & Expenses',
-        subtitle: 'Add income/expenses & toggle resident dues',
-        badge: '${state.transactions.length} Entries',
+        title: s.tr('op_accounts_title'),
+        subtitle: s.tr('op_accounts_sub'),
+        badge: '${state.transactions.length} ${s.tr('entries_suffix')}',
         icon: Icons.account_balance_wallet_rounded,
         color: AppTheme.success,
         builder: (_) => const AccountsScreen(allowManagement: true),
       ),
       _OperationItem(
-        title: 'Parking Allocation',
-        subtitle: 'Assign flats, add bays & manage visitor zones',
-        badge: '${state.parkingSlots.length} Slots',
+        title: s.tr('op_parking_title'),
+        subtitle: s.tr('op_parking_sub'),
+        badge: '${state.parkingSlots.length} ${s.tr('slots_suffix')}',
         icon: Icons.local_parking_rounded,
         color: AppTheme.navyLight,
         builder: (_) => const ParkingScreen(allowManagement: true),
       ),
       _OperationItem(
-        title: 'Security & Society Staff',
-        subtitle: 'Manage guards, technicians & shift duties',
-        badge: '${state.staff.length} Staff',
+        title: s.tr('op_staff_title'),
+        subtitle: s.tr('op_staff_sub'),
+        badge: '${state.staff.length} ${s.tr('staff_suffix')}',
         icon: Icons.security_rounded,
         color: AppTheme.warning,
         builder: (_) => const StaffScreen(allowManagement: true),
       ),
       _OperationItem(
-        title: 'Domestic Worker Management',
-        subtitle: 'Approve QR passes & monitor gate logs',
-        badge: pendingWorkers > 0 ? '$pendingWorkers Pending' : 'All Verified',
+        title: s.tr('op_workers_title'),
+        subtitle: s.tr('op_workers_sub'),
+        badge: pendingWorkers > 0
+            ? '$pendingWorkers ${s.tr('pending_suffix')}'
+            : s.tr('all_verified'),
         icon: Icons.badge_rounded,
         color: AppTheme.skySecondary,
         builder: (_) => const DomesticWorkersScreen(allowManagement: true),
       ),
       _OperationItem(
-        title: 'Flat Selling & Rental',
-        subtitle: 'Approve, close, or add property listings',
+        title: s.tr('op_properties_title'),
+        subtitle: s.tr('op_properties_sub'),
         badge: pendingProperties > 0
-            ? '$pendingProperties Pending'
-            : '${state.propertyListings.length} Listings',
+            ? '$pendingProperties ${s.tr('pending_suffix')}'
+            : '${state.propertyListings.length} ${s.tr('listings_suffix')}',
         icon: Icons.home_work_rounded,
         color: AppTheme.navyPrimary,
         builder: (_) => const PropertiesScreen(allowManagement: true),

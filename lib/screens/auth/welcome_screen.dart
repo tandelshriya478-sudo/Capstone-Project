@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
+import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -10,6 +10,8 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = StateScope.of(context).strings;
+
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg,
       body: SafeArea(
@@ -47,21 +49,21 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppConstants.appName,
-                                style: TextStyle(
+                                s.tr('app_name'),
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 22,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               Text(
-                                AppConstants.societyName,
-                                style: TextStyle(
+                                s.tr('society_name'),
+                                style: const TextStyle(
                                   color: AppTheme.skyLight,
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
@@ -73,9 +75,9 @@ class WelcomeScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 22),
-                    const Text(
-                      'Intelligent Living for Modern Housing Societies',
-                      style: TextStyle(
+                    Text(
+                      s.tr('welcome_hero_title'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 23,
                         fontWeight: FontWeight.w800,
@@ -84,7 +86,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Manage complaints, maintenance billing, MOM & AGM records, security gates, parking, and AI-powered assistance in one unified platform.',
+                      s.tr('welcome_hero_desc'),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.85),
                         fontSize: 13.5,
@@ -95,9 +97,9 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 22),
-              const Text(
-                'Platform Highlights',
-                style: TextStyle(
+              Text(
+                s.tr('platform_highlights'),
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.navyPrimary,
@@ -106,20 +108,20 @@ class WelcomeScreen extends StatelessWidget {
               const SizedBox(height: 12),
               _featureTile(
                 icon: Icons.smart_toy_rounded,
-                title: 'AI Society Assistant & Smart Search',
-                subtitle: 'Instant answers and semantic search across MOM, AGM & event circulars.',
+                title: s.tr('highlight_ai_title'),
+                subtitle: s.tr('highlight_ai_sub'),
               ),
               const SizedBox(height: 10),
               _featureTile(
                 icon: Icons.analytics_rounded,
-                title: 'Smart Complaint Triage & Analytics',
-                subtitle: 'Track resolutions, priorities, and monthly complaint trend charts.',
+                title: s.tr('highlight_cmp_title'),
+                subtitle: s.tr('highlight_cmp_sub'),
               ),
               const SizedBox(height: 10),
               _featureTile(
                 icon: Icons.security_rounded,
-                title: 'Gate, Staff & Parking Operations',
-                subtitle: 'Domestic worker tracking, guard shifts, parking & flat listings.',
+                title: s.tr('highlight_ops_title'),
+                subtitle: s.tr('highlight_ops_sub'),
               ),
               const SizedBox(height: 28),
               ElevatedButton.icon(
@@ -129,7 +131,7 @@ class WelcomeScreen extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.login_rounded),
-                label: const Text('Login to Your Account'),
+                label: Text(s.tr('login_cta')),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
@@ -139,13 +141,13 @@ class WelcomeScreen extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.person_add_alt_1_rounded),
-                label: const Text('New Resident / Committee Registration'),
+                label: Text(s.tr('register_cta')),
               ),
               const SizedBox(height: 16),
-              const Center(
+              Center(
                 child: Text(
-                  'Frontend Demo Mode • Powered by Dummy Data',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  s.tr('demo_mode_footer'),
+                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                 ),
               ),
             ],

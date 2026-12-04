@@ -14,6 +14,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final user = state.currentUser;
 
     return ListView(
@@ -44,7 +45,7 @@ class ProfileScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      user?.name ?? 'Society Member',
+                      user?.name ?? s.tr('society_member'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
@@ -53,8 +54,9 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${user?.flatNumber ?? ''} • ${user?.wing ?? ''} • ${user?.role.label ?? ''}',
-                      style: const TextStyle(color: AppTheme.skyLight, fontSize: 13),
+                      '${user?.flatNumber ?? ''} • ${user?.wing ?? ''} • ${user != null ? s.roleLabel(user.role) : ''}',
+                      style:
+                          const TextStyle(color: AppTheme.skyLight, fontSize: 13),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -72,20 +74,24 @@ class ProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Member Details',
-                style: TextStyle(
+              Text(
+                s.tr('member_details'),
+                style: const TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.navyPrimary,
                 ),
               ),
               const SizedBox(height: 10),
-              _infoRow(Icons.apartment_rounded, 'Society', AppConstants.societyName),
-              _infoRow(Icons.badge_outlined, 'Registration No', AppConstants.societyRegNo),
-              _infoRow(Icons.phone_outlined, 'Phone', user?.phone ?? '-'),
+              _infoRow(Icons.apartment_rounded, s.tr('society'),
+                  s.tr('society_name')),
+              _infoRow(Icons.badge_outlined, s.tr('registration_no'),
+                  AppConstants.societyRegNo),
+              _infoRow(
+                  Icons.phone_outlined, s.tr('phone'), user?.phone ?? '-'),
               if (user?.designation != null)
-                _infoRow(Icons.verified_user_outlined, 'Designation', user!.designation!),
+                _infoRow(Icons.verified_user_outlined, s.tr('designation'),
+                    user!.designation!),
             ],
           ),
         ),
@@ -109,9 +115,9 @@ class ProfileScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Preferred Language',
-                      style: TextStyle(
+                    Text(
+                      s.tr('preferred_language'),
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textSecondary,
@@ -143,7 +149,7 @@ class ProfileScreen extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 ),
-                child: const Text('Change'),
+                child: Text(s.tr('change')),
               ),
             ],
           ),
@@ -155,13 +161,14 @@ class ProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.swap_horiz_rounded, color: AppTheme.navyPrimary),
-                  SizedBox(width: 8),
+                  const Icon(Icons.swap_horiz_rounded,
+                      color: AppTheme.navyPrimary),
+                  const SizedBox(width: 8),
                   Text(
-                    'Demo Role Switcher',
-                    style: TextStyle(
+                    s.tr('demo_role_switcher'),
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.navyPrimary,
@@ -170,9 +177,10 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Preview either the Resident Dashboard or Committee Member Dashboard seamlessly.',
-                style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+              Text(
+                s.tr('role_switcher_sub'),
+                style:
+                    const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
               ),
               const SizedBox(height: 12),
               Row(
@@ -189,7 +197,7 @@ class ProfileScreen extends StatelessWidget {
                               );
                             }
                           : null,
-                      child: const Text('Resident View'),
+                      child: Text(s.tr('resident_view')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -205,7 +213,7 @@ class ProfileScreen extends StatelessWidget {
                               );
                             }
                           : null,
-                      child: const Text('Committee View'),
+                      child: Text(s.tr('committee_view')),
                     ),
                   ),
                 ],
@@ -214,18 +222,18 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        const AppCard(
+        AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(Icons.integration_instructions_outlined,
+                  const Icon(Icons.integration_instructions_outlined,
                       color: AppTheme.navyPrimary),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Text(
-                    'Architecture Ready for Backend',
-                    style: TextStyle(
+                    s.tr('arch_ready_title'),
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.navyPrimary,
@@ -233,12 +241,10 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
               Text(
-                '• Firebase Auth, Firestore, Storage & FCM hooks\n'
-                '• Python, Scikit-learn & NLTK AI endpoints\n'
-                '• Currently running on structured dummy data',
-                style: TextStyle(
+                s.tr('arch_ready_body'),
+                style: const TextStyle(
                   fontSize: 12.5,
                   color: AppTheme.textSecondary,
                   height: 1.45,
@@ -258,7 +264,7 @@ class ProfileScreen extends StatelessWidget {
             );
           },
           icon: const Icon(Icons.logout_rounded),
-          label: const Text('Sign Out'),
+          label: Text(s.tr('sign_out')),
         ),
       ],
     );

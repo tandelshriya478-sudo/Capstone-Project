@@ -57,8 +57,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = StateScope.of(context).strings;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign In')),
+      appBar: AppBar(title: Text(s.tr('sign_in'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -67,18 +69,21 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Welcome Back',
-                  style: TextStyle(
+                Text(
+                  s.tr('welcome_back'),
+                  style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.navyPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Select your society role and enter your credentials to continue.',
-                  style: TextStyle(fontSize: 13.5, color: AppTheme.textSecondary),
+                Text(
+                  s.tr('login_subtitle'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 20),
                 AppCard(
@@ -86,9 +91,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Login As',
-                        style: TextStyle(
+                      Text(
+                        s.tr('login_as'),
+                        style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: AppTheme.navyPrimary,
@@ -136,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                       const SizedBox(height: 6),
                                       Text(
-                                        role.label,
+                                        s.roleLabel(role),
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontSize: 12.5,
@@ -158,21 +163,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
-                        validator: Validators.email,
-                        decoration: const InputDecoration(
-                          labelText: 'Email Address',
+                        validator: (v) => Validators.email(v, s),
+                        decoration: InputDecoration(
+                          labelText: s.tr('email_address'),
                           hintText: 'e.g. aarav.sharma@azureheights.in',
-                          prefixIcon: Icon(Icons.email_outlined),
+                          prefixIcon: const Icon(Icons.email_outlined),
                         ),
                       ),
                       const SizedBox(height: 14),
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
-                        validator: Validators.password,
+                        validator: (v) => Validators.password(v, s),
                         decoration: InputDecoration(
-                          labelText: 'Password',
-                          hintText: 'Minimum 6 characters',
+                          labelText: s.tr('password'),
+                          hintText: s.tr('min_password'),
                           prefixIcon: const Icon(Icons.lock_outline_rounded),
                           suffixIcon: IconButton(
                             onPressed: () {
@@ -196,9 +201,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             );
                           },
-                          child: const Text(
-                            'Forgot Password?',
-                            style: TextStyle(
+                          child: Text(
+                            s.tr('forgot_password'),
+                            style: const TextStyle(
                               color: AppTheme.skySecondary,
                               fontWeight: FontWeight.w600,
                             ),
@@ -208,7 +213,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 6),
                       ElevatedButton(
                         onPressed: _submitLogin,
-                        child: Text('Sign In as ${_selectedRole.label}'),
+                        child: Text('${s.tr('sign_in_as')} ${s.roleLabel(_selectedRole)}'),
                       ),
                     ],
                   ),
@@ -221,13 +226,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.bolt_rounded, color: AppTheme.navyPrimary, size: 18),
-                          SizedBox(width: 6),
+                          const Icon(Icons.bolt_rounded,
+                              color: AppTheme.navyPrimary, size: 18),
+                          const SizedBox(width: 6),
                           Text(
-                            'Quick Demo Autofill',
-                            style: TextStyle(
+                            s.tr('quick_demo_autofill'),
+                            style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               color: AppTheme.navyPrimary,
                               fontSize: 13.5,
@@ -240,15 +246,17 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           Expanded(
                             child: OutlinedButton(
-                              onPressed: () => _fillDemoCredentials(UserRole.resident),
-                              child: const Text('Demo Resident'),
+                              onPressed: () =>
+                                  _fillDemoCredentials(UserRole.resident),
+                              child: Text(s.tr('demo_resident')),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: OutlinedButton(
-                              onPressed: () => _fillDemoCredentials(UserRole.committee),
-                              child: const Text('Demo Committee'),
+                              onPressed: () =>
+                                  _fillDemoCredentials(UserRole.committee),
+                              child: Text(s.tr('demo_committee')),
                             ),
                           ),
                         ],
@@ -261,9 +269,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   alignment: WrapAlignment.center,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text(
-                      "Don't have an account? ",
-                      style: TextStyle(color: AppTheme.textSecondary),
+                    Text(
+                      '${s.tr('no_account')} ',
+                      style: const TextStyle(color: AppTheme.textSecondary),
                     ),
                     TextButton(
                       onPressed: () {
@@ -271,9 +279,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           MaterialPageRoute(builder: (_) => const RegisterScreen()),
                         );
                       },
-                      child: const Text(
-                        'Register',
-                        style: TextStyle(
+                      child: Text(
+                        s.tr('register'),
+                        style: const TextStyle(
                           color: AppTheme.skySecondary,
                           fontWeight: FontWeight.w700,
                         ),

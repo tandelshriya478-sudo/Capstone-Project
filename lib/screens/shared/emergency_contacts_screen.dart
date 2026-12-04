@@ -9,10 +9,11 @@ class EmergencyContactsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final contacts = state.emergencyContacts;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Emergency Contacts')),
+      appBar: AppBar(title: Text(s.tr('emergency_contacts'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -32,9 +33,9 @@ class EmergencyContactsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Instant Society SOS Alert',
-                        style: TextStyle(
+                      Text(
+                        s.tr('instant_sos'),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16.5,
                           fontWeight: FontWeight.w800,
@@ -42,8 +43,9 @@ class EmergencyContactsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Notify Main Gate Security & Committee with your flat (${state.currentUser?.flatNumber ?? 'A-402'}).',
-                        style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                        '${s.tr('sos_sub')} (${state.currentUser?.flatNumber ?? 'A-402'}).',
+                        style:
+                            const TextStyle(color: Colors.white70, fontSize: 12.5),
                       ),
                     ],
                   ),
@@ -58,40 +60,37 @@ class EmergencyContactsScreen extends StatelessWidget {
                     showDialog(
                       context: context,
                       builder: (_) => AlertDialog(
-                        title: const Text('Trigger SOS Alert?'),
+                        title: Text(s.tr('trigger_sos')),
                         content: Text(
-                          'Send an urgent distress alert from ${state.currentUser?.flatNumber ?? 'A-402'} to Main Gate Security Desk?',
+                          '${s.tr('trigger_sos_body')} ${state.currentUser?.flatNumber ?? 'A-402'}',
                         ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(context),
-                            child: const Text('Cancel'),
+                            child: Text(s.tr('cancel')),
                           ),
                           FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
+                            style: FilledButton.styleFrom(
+                                backgroundColor: AppTheme.danger),
                             onPressed: () {
                               Navigator.pop(context);
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'SOS Alert sent to Main Gate Security & Supervisors! (Demo)',
-                                  ),
-                                ),
+                                SnackBar(content: Text(s.tr('sos_sent'))),
                               );
                             },
-                            child: const Text('Send SOS'),
+                            child: Text(s.tr('send_sos')),
                           ),
                         ],
                       ),
                     );
                   },
-                  child: const Text('SOS'),
+                  child: Text(s.tr('sos_btn')),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 18),
-          const SectionHeader(title: '24x7 Helplines & Escalation'),
+          SectionHeader(title: s.tr('helplines_escalation')),
           const SizedBox(height: 10),
           ...contacts.map(
             (c) => Padding(
@@ -120,7 +119,7 @@ class EmergencyContactsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            c.title,
+                            s.dummy('${c.id}.title', c.title),
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 14.5,
@@ -129,7 +128,7 @@ class EmergencyContactsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            c.subtitle,
+                            s.dummy('${c.id}.sub', c.subtitle),
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: AppTheme.textSecondary,
@@ -137,7 +136,9 @@ class EmergencyContactsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 5),
                           StatusBadge(
-                            label: c.isAvailable24x7 ? '24x7 Active' : 'Office Hours',
+                            label: c.isAvailable24x7
+                                ? s.tr('active_24x7')
+                                : s.tr('office_hours'),
                             textColor: c.isAvailable24x7
                                 ? AppTheme.success
                                 : AppTheme.navyPrimary,
@@ -152,11 +153,13 @@ class EmergencyContactsScreen extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Dialing ${c.title}: ${c.phone}')),
+                          SnackBar(
+                              content: Text(
+                                  '${s.tr('dialing_prefix')} ${c.title}: ${c.phone}')),
                         );
                       },
                       icon: const Icon(Icons.call_rounded, size: 16),
-                      label: Text(c.phone.length <= 5 ? c.phone : 'Call'),
+                      label: Text(c.phone.length <= 5 ? c.phone : s.tr('call')),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.navyPrimary,
                         padding: const EdgeInsets.symmetric(

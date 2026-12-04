@@ -20,6 +20,7 @@ class CommitteeHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final user = state.currentUser;
 
     final pendingWorkers =
@@ -50,7 +51,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Committee Console',
+                          s.tr('committee_console'),
                           style: const TextStyle(
                             color: AppTheme.skyLight,
                             fontSize: 12.5,
@@ -59,7 +60,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          user?.name ?? 'Committee Member',
+                          user?.name ?? s.tr('committee_member'),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
@@ -67,7 +68,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${user?.designation ?? 'Committee Member'} • ${AppConstants.societyName}',
+                          '${user?.designation ?? s.tr('committee_member')} • ${s.tr('society_name')}',
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 12,
@@ -94,15 +95,17 @@ class CommitteeHomeScreen extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: _heroStat('${state.totalResidents}', 'Total Residents'),
+                    child: _heroStat(
+                        '${state.totalResidents}', s.tr('total_residents')),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _heroStat('${state.totalFlats}', 'Total Flats'),
+                    child: _heroStat('${state.totalFlats}', s.tr('total_flats')),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _heroStat('${state.openComplaintsCount}', 'Open Tickets'),
+                    child: _heroStat(
+                        '${state.openComplaintsCount}', s.tr('open_tickets')),
                   ),
                 ],
               ),
@@ -110,15 +113,13 @@ class CommitteeHomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-
-        // Key Statistics Grid
         Row(
           children: [
             Expanded(
               child: StatCard(
-                title: 'High Priority',
+                title: s.tr('high_priority'),
                 value: '${state.highPriorityOpenCount}',
-                subtitle: 'Requires attention',
+                subtitle: s.tr('requires_attention'),
                 icon: Icons.priority_high_rounded,
                 accentColor: AppTheme.danger,
                 onTap: () => onSwitchTab(1),
@@ -127,9 +128,9 @@ class CommitteeHomeScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: StatCard(
-                title: 'Resolved Tickets',
+                title: s.tr('resolved_tickets'),
                 value: '${state.resolvedComplaintsCount}',
-                subtitle: 'View trend charts',
+                subtitle: s.tr('view_trend_charts'),
                 icon: Icons.analytics_rounded,
                 accentColor: AppTheme.success,
                 onTap: () => onSwitchTab(3),
@@ -142,9 +143,9 @@ class CommitteeHomeScreen extends StatelessWidget {
           children: [
             Expanded(
               child: StatCard(
-                title: 'Corpus Balance',
+                title: s.tr('corpus_balance'),
                 value: AppFormatters.currency(state.societyBalance),
-                subtitle: 'Manage accounts',
+                subtitle: s.tr('manage_accounts'),
                 icon: Icons.account_balance_wallet_rounded,
                 accentColor: AppTheme.navyPrimary,
                 onTap: () => Navigator.push(
@@ -158,9 +159,9 @@ class CommitteeHomeScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: StatCard(
-                title: 'Pending Approvals',
+                title: s.tr('pending_approvals'),
                 value: '${pendingWorkers + pendingListings}',
-                subtitle: '$pendingWorkers workers • $pendingListings flats',
+                subtitle: '$pendingWorkers ${s.tr('dom_workers')} • $pendingListings ${s.tr('properties')}',
                 icon: Icons.pending_actions_rounded,
                 accentColor: AppTheme.warning,
                 onTap: () => onSwitchTab(2),
@@ -169,11 +170,9 @@ class CommitteeHomeScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-
-        // Quick Management Actions
         SectionHeader(
-          title: 'Committee Controls',
-          actionLabel: 'All Tools',
+          title: s.tr('committee_controls'),
+          actionLabel: s.tr('all_tools'),
           onAction: () => onSwitchTab(2),
         ),
         const SizedBox(height: 8),
@@ -184,7 +183,7 @@ class CommitteeHomeScreen extends StatelessWidget {
             _actionTile(
               context,
               Icons.campaign_rounded,
-              'Announcements',
+              s.tr('announcements'),
               () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -195,7 +194,7 @@ class CommitteeHomeScreen extends StatelessWidget {
             _actionTile(
               context,
               Icons.upload_file_rounded,
-              'Upload Docs',
+              s.tr('upload_docs'),
               () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -206,7 +205,7 @@ class CommitteeHomeScreen extends StatelessWidget {
             _actionTile(
               context,
               Icons.local_parking_rounded,
-              'Parking',
+              s.tr('parking'),
               () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -217,7 +216,7 @@ class CommitteeHomeScreen extends StatelessWidget {
             _actionTile(
               context,
               Icons.security_rounded,
-              'Staff',
+              s.tr('staff'),
               () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -228,18 +227,19 @@ class CommitteeHomeScreen extends StatelessWidget {
             _actionTile(
               context,
               Icons.badge_rounded,
-              'Dom. Workers',
+              s.tr('dom_workers'),
               () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const DomesticWorkersScreen(allowManagement: true),
+                  builder: (_) =>
+                      const DomesticWorkersScreen(allowManagement: true),
                 ),
               ),
             ),
             _actionTile(
               context,
               Icons.home_work_rounded,
-              'Properties',
+              s.tr('properties'),
               () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -250,11 +250,9 @@ class CommitteeHomeScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-
-        // Recent Active Complaints
         SectionHeader(
-          title: 'Priority Complaints Queue',
-          actionLabel: 'Manage All',
+          title: s.tr('priority_complaints_queue'),
+          actionLabel: s.tr('manage_all'),
           onAction: () => onSwitchTab(1),
         ),
         const SizedBox(height: 8),
@@ -282,7 +280,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              c.title,
+                              s.dummy('${c.id}.title', c.title),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -292,7 +290,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '${c.flatNumber} • ${c.category.label} • ${c.status.label}',
+                              '${c.flatNumber} • ${s.categoryLabel(c.category)} • ${s.statusLabel(c.status)}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppTheme.textSecondary,
@@ -303,7 +301,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       StatusBadge(
-                        label: c.priority.label,
+                        label: s.priorityLabel(c.priority),
                         textColor: AppFormatters.priorityColor(c.priority),
                         bgColor: AppFormatters.priorityBg(c.priority),
                       ),

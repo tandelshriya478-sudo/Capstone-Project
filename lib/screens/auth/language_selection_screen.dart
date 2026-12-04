@@ -34,13 +34,14 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
     final chosen = overrideLanguage ?? _selected;
     final state = StateScope.read(context);
     state.setLanguage(chosen);
+    final s = AppStrings(chosen);
 
     if (widget.isSettingsMode) {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Preferred language set to ${chosen.englishName} (${chosen.nativeName})',
+            '${s.tr('language_updated')} ${chosen.nativeName} (${chosen.englishName})',
           ),
         ),
       );
@@ -58,6 +59,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings(_selected);
     final filtered = AppLanguage.values.where((lang) {
       if (_search.trim().isEmpty) return true;
       final q = _search.toLowerCase();
@@ -67,15 +69,15 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Select Language'),
+        title: Text(s.tr('select_language')),
         actions: [
           if (!widget.isSettingsMode)
             TextButton(
               onPressed: () =>
                   _confirmAndContinue(overrideLanguage: AppLanguage.english),
-              child: const Text(
-                'Skip',
-                style: TextStyle(
+              child: Text(
+                s.tr('skip'),
+                style: const TextStyle(
                   color: AppTheme.skyLight,
                   fontWeight: FontWeight.w700,
                 ),
@@ -113,22 +115,22 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'What language do you prefer?',
-                          style: TextStyle(
+                          s.tr('what_lang_prefer'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
-                          'Choose your preferred language for announcements, menus, and AI assistance.',
-                          style: TextStyle(
+                          s.tr('lang_subtitle'),
+                          style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 12.5,
                             height: 1.35,
@@ -144,18 +146,18 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
               child: TextField(
                 onChanged: (v) => setState(() => _search = v),
-                decoration: const InputDecoration(
-                  hintText: 'Search language (e.g. Hindi, Marathi, Tamil)...',
-                  prefixIcon: Icon(Icons.search_rounded),
+                decoration: InputDecoration(
+                  hintText: s.tr('search_language'),
+                  prefixIcon: const Icon(Icons.search_rounded),
                 ),
               ),
             ),
             Expanded(
               child: filtered.isEmpty
-                  ? const EmptyStateView(
+                  ? EmptyStateView(
                       icon: Icons.translate_rounded,
-                      title: 'No Matching Language',
-                      subtitle: 'Try another language name.',
+                      title: s.tr('no_matching_lang'),
+                      subtitle: s.tr('try_another_lang'),
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
@@ -264,8 +266,8 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                 icon: const Icon(Icons.arrow_forward_rounded),
                 label: Text(
                   widget.isSettingsMode
-                      ? 'Save ${_selected.englishName}'
-                      : 'Continue in ${_selected.englishName}',
+                      ? '${s.tr('save_language')} ${_selected.englishName}'
+                      : '${s.tr('continue_in')} ${_selected.englishName}',
                 ),
               ),
             ),

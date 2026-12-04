@@ -12,6 +12,7 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final byCategory = state.complaintCountByCategory;
     final byPriority = state.complaintCountByPriority;
     final total = state.complaints.length;
@@ -25,9 +26,9 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
           children: [
             Expanded(
               child: StatCard(
-                title: 'Total Tickets',
+                title: s.tr('total_tickets'),
                 value: '$total',
-                subtitle: 'Active + Historical',
+                subtitle: s.tr('active_historical'),
                 icon: Icons.assessment_rounded,
                 accentColor: AppTheme.navyPrimary,
               ),
@@ -35,9 +36,9 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: StatCard(
-                title: 'Resolution Rate',
+                title: s.tr('resolution_rate'),
                 value: '$resolutionRate%',
-                subtitle: '${state.resolvedComplaintsCount} resolved',
+                subtitle: '${state.resolvedComplaintsCount} ${s.tr('resolved_suffix')}',
                 icon: Icons.trending_up_rounded,
                 accentColor: AppTheme.success,
               ),
@@ -45,51 +46,49 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-
-        // Monthly Trend Chart
-        const AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Monthly Complaint Trend (6 Months)',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.navyPrimary,
-                ),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Comparison of raised vs. resolved complaints (Jul - Dec)',
-                style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
-              ),
-              SizedBox(height: 16),
-              MonthlyComplaintTrendChart(
-                monthlyData: DummyData.monthlyComplaintTrends,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Priority Distribution Donut Chart
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Priority Breakdown',
-                style: TextStyle(
+              Text(
+                s.tr('monthly_trend_title'),
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: AppTheme.navyPrimary,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Distribution across Low, Medium, and High severity tickets',
-                style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+              Text(
+                s.tr('monthly_trend_sub'),
+                style:
+                    const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+              ),
+              const SizedBox(height: 16),
+              const MonthlyComplaintTrendChart(
+                monthlyData: DummyData.monthlyComplaintTrends,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s.tr('priority_breakdown'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.navyPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                s.tr('priority_breakdown_sub'),
+                style:
+                    const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
               ),
               const SizedBox(height: 16),
               PriorityDistributionChart(counts: byPriority),
@@ -97,15 +96,13 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-
-        // Category Distribution Bars
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Complaints by Category',
-                style: TextStyle(
+              Text(
+                s.tr('complaints_by_category'),
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: AppTheme.navyPrimary,
@@ -124,7 +121,7 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            cat.label,
+                            s.categoryLabel(cat),
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -159,31 +156,29 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-
-        // AI Insights Banner
         AppCard(
           color: AppTheme.skySoft.withValues(alpha: 0.55),
           borderColor: AppTheme.skyLight.withValues(alpha: 0.6),
-          child: const Row(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.auto_awesome_rounded, color: AppTheme.navyPrimary),
-              SizedBox(width: 12),
+              const Icon(Icons.auto_awesome_rounded, color: AppTheme.navyPrimary),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'AI/ML Trend Insight (Preview)',
-                      style: TextStyle(
+                      s.tr('ai_insight_title'),
+                      style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         color: AppTheme.navyPrimary,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'Plumbing & Lift issues account for the highest High-Priority tickets. Monthly complaint volume dropped 37% from August peak following preventive AMC actions.',
-                      style: TextStyle(
+                      s.tr('ai_insight_body'),
+                      style: const TextStyle(
                         fontSize: 12.8,
                         color: AppTheme.textSecondary,
                         height: 1.4,

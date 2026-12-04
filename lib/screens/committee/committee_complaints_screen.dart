@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/complaint_model.dart';
@@ -21,6 +22,8 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
+
     final list = state.complaints.where((c) {
       if (_priorityFilter != null && c.priority != _priorityFilter) return false;
       if (_statusFilter != null && c.status != _statusFilter) return false;
@@ -36,15 +39,17 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
               Expanded(
                 child: DropdownButtonFormField<ComplaintPriority?>(
                   initialValue: _priorityFilter,
-                  decoration: const InputDecoration(
-                    labelText: 'Priority',
+                  decoration: InputDecoration(
+                    labelText: s.tr('priority'),
                     contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('All Priorities')),
+                    DropdownMenuItem(
+                        value: null, child: Text(s.tr('all_priorities'))),
                     ...ComplaintPriority.values.map(
-                      (p) => DropdownMenuItem(value: p, child: Text(p.label)),
+                      (p) => DropdownMenuItem(
+                          value: p, child: Text(s.priorityLabel(p))),
                     ),
                   ],
                   onChanged: (v) => setState(() => _priorityFilter = v),
@@ -54,15 +59,17 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
               Expanded(
                 child: DropdownButtonFormField<ComplaintStatus?>(
                   initialValue: _statusFilter,
-                  decoration: const InputDecoration(
-                    labelText: 'Status',
+                  decoration: InputDecoration(
+                    labelText: s.tr('status'),
                     contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('All Statuses')),
+                    DropdownMenuItem(
+                        value: null, child: Text(s.tr('all_statuses'))),
                     ...ComplaintStatus.values.map(
-                      (s) => DropdownMenuItem(value: s, child: Text(s.label)),
+                      (st) => DropdownMenuItem(
+                          value: st, child: Text(s.statusLabel(st))),
                     ),
                   ],
                   onChanged: (v) => setState(() => _statusFilter = v),
@@ -73,10 +80,10 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
         ),
         Expanded(
           child: list.isEmpty
-              ? const EmptyStateView(
+              ? EmptyStateView(
                   icon: Icons.task_alt_rounded,
-                  title: 'No Matching Complaints',
-                  subtitle: 'Adjust the priority or status filter to view tickets.',
+                  title: s.tr('no_matching_complaints'),
+                  subtitle: s.tr('adjust_filter_sub'),
                 )
               : ListView.separated(
                   padding: const EdgeInsets.all(16),
@@ -85,7 +92,7 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                   itemBuilder: (_, idx) {
                     final c = list[idx];
                     return AppCard(
-                      onTap: () => _showManageComplaintSheet(context, c),
+                      onTap: () => _showManageComplaintSheet(context, c, s),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -101,13 +108,13 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                               ),
                               const SizedBox(width: 8),
                               StatusBadge(
-                                label: c.category.label,
+                                label: s.categoryLabel(c.category),
                                 textColor: AppTheme.navyPrimary,
                                 bgColor: AppTheme.scaffoldBg,
                               ),
                               const Spacer(),
                               StatusBadge(
-                                label: c.priority.label,
+                                label: s.priorityLabel(c.priority),
                                 textColor: AppFormatters.priorityColor(c.priority),
                                 bgColor: AppFormatters.priorityBg(c.priority),
                               ),
@@ -115,7 +122,7 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            c.title,
+                            s.dummy('${c.id}.title', c.title),
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
@@ -124,7 +131,7 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            c.description,
+                            s.dummy('${c.id}.desc', c.description),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -136,7 +143,7 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                           Row(
                             children: [
                               StatusBadge(
-                                label: c.status.label,
+                                label: s.statusLabel(c.status),
                                 textColor: AppFormatters.statusColor(c.status),
                                 bgColor: AppFormatters.statusBg(c.status),
                               ),
@@ -144,8 +151,8 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                               Expanded(
                                 child: Text(
                                   c.assignedTo != null
-                                      ? 'Assigned: ${c.assignedTo}'
-                                      : 'Unassigned • Tap to manage',
+                                      ? '${s.tr('assigned_prefix')}: ${s.dummy('${c.id}.assigned', c.assignedTo!)}'
+                                      : s.tr('unassigned_tap'),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: AppTheme.textMuted,
@@ -167,7 +174,8 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
     );
   }
 
-  void _showManageComplaintSheet(BuildContext context, ComplaintModel c) {
+  void _showManageComplaintSheet(
+      BuildContext context, ComplaintModel c, AppStrings s) {
     final staffCtrl = TextEditingController(text: c.assignedTo ?? '');
     final remarkCtrl = TextEditingController(text: c.committeeRemark ?? '');
     ComplaintStatus status = c.status;
@@ -194,7 +202,7 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Manage ${c.id} (${c.flatNumber})',
+                  '${s.tr('manage_ticket')} ${c.id} (${c.flatNumber})',
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -213,9 +221,10 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                 const SizedBox(height: 14),
                 DropdownButtonFormField<ComplaintStatus>(
                   initialValue: status,
-                  decoration: const InputDecoration(labelText: 'Ticket Status'),
+                  decoration: InputDecoration(labelText: s.tr('ticket_status')),
                   items: ComplaintStatus.values
-                      .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
+                      .map((st) => DropdownMenuItem(
+                          value: st, child: Text(s.statusLabel(st))))
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setSheet(() => status = v);
@@ -227,10 +236,10 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                     Expanded(
                       child: DropdownButtonFormField<ComplaintPriority>(
                         initialValue: priority,
-                        decoration: const InputDecoration(labelText: 'Priority'),
+                        decoration: InputDecoration(labelText: s.tr('priority')),
                         items: ComplaintPriority.values
-                            .map((p) =>
-                                DropdownMenuItem(value: p, child: Text(p.label)))
+                            .map((p) => DropdownMenuItem(
+                                value: p, child: Text(s.priorityLabel(p))))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setSheet(() => priority = v);
@@ -241,10 +250,10 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                     Expanded(
                       child: DropdownButtonFormField<ComplaintCategory>(
                         initialValue: category,
-                        decoration: const InputDecoration(labelText: 'Category'),
+                        decoration: InputDecoration(labelText: s.tr('category')),
                         items: ComplaintCategory.values
-                            .map((cat) =>
-                                DropdownMenuItem(value: cat, child: Text(cat.label)))
+                            .map((cat) => DropdownMenuItem(
+                                value: cat, child: Text(s.categoryLabel(cat))))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setSheet(() => category = v);
@@ -256,8 +265,8 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: staffCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Assign Staff / Vendor',
+                  decoration: InputDecoration(
+                    labelText: s.tr('assign_staff_vendor'),
                     hintText: 'e.g. Suresh Yadav (Plumber)',
                   ),
                 ),
@@ -265,8 +274,8 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                 TextFormField(
                   controller: remarkCtrl,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Committee Remark / Resolution Note',
+                  decoration: InputDecoration(
+                    labelText: s.tr('committee_remark'),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -286,10 +295,11 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                     );
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Updated ${c.id}')),
+                      SnackBar(
+                          content: Text('${s.tr('ticket_updated')} ${c.id}')),
                     );
                   },
-                  child: const Text('Save Ticket Update'),
+                  child: Text(s.tr('save_ticket_update')),
                 ),
               ],
             ),

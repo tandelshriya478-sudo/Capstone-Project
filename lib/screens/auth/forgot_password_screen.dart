@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -28,8 +29,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = StateScope.of(context).strings;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Reset Password')),
+      appBar: AppBar(title: Text(s.tr('reset_password'))),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -52,9 +55,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'Reset Link Sent!',
-                        style: TextStyle(
+                      Text(
+                        s.tr('reset_sent_title'),
+                        style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
                           color: AppTheme.navyPrimary,
@@ -62,7 +65,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'We have sent a password reset link to ${_emailCtrl.text.trim()} (Frontend Demo).',
+                        '${s.tr('reset_sent_msg')} ${_emailCtrl.text.trim()}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 13.5,
@@ -72,7 +75,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       const SizedBox(height: 22),
                       ElevatedButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Back to Sign In'),
+                        child: Text(s.tr('back_to_signin')),
                       ),
                     ],
                   )
@@ -82,18 +85,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Forgot your password?',
-                          style: TextStyle(
+                        Text(
+                          s.tr('forgot_title'),
+                          style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.navyPrimary,
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Enter your registered society email and we will send password reset instructions.',
-                          style: TextStyle(
+                        Text(
+                          s.tr('forgot_subtitle'),
+                          style: const TextStyle(
                             fontSize: 13.5,
                             color: AppTheme.textSecondary,
                           ),
@@ -102,17 +105,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         TextFormField(
                           controller: _emailCtrl,
                           keyboardType: TextInputType.emailAddress,
-                          validator: Validators.email,
-                          decoration: const InputDecoration(
-                            labelText: 'Registered Email',
+                          validator: (v) => Validators.email(v, s),
+                          decoration: InputDecoration(
+                            labelText: s.tr('registered_email'),
                             hintText: 'e.g. aarav.sharma@azureheights.in',
-                            prefixIcon: Icon(Icons.email_outlined),
+                            prefixIcon: const Icon(Icons.email_outlined),
                           ),
                         ),
                         const SizedBox(height: 20),
                         ElevatedButton(
                           onPressed: _sendResetLink,
-                          child: const Text('Send Reset Link'),
+                          child: Text(s.tr('send_reset_link')),
                         ),
                       ],
                     ),

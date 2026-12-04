@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
+import '../../services/state_scope.dart';
 import 'welcome_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -53,6 +53,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final s = StateScope.of(context).strings;
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -89,9 +90,9 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                   ),
                   const SizedBox(height: 22),
-                  const Text(
-                    AppConstants.appName,
-                    style: TextStyle(
+                  Text(
+                    s.tr('app_name'),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 32,
                       fontWeight: FontWeight.w800,
@@ -99,9 +100,9 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    AppConstants.appTagline,
-                    style: TextStyle(
+                  Text(
+                    s.tr('app_tagline'),
+                    style: const TextStyle(
                       color: AppTheme.skyLight,
                       fontSize: 14.5,
                       fontWeight: FontWeight.w500,

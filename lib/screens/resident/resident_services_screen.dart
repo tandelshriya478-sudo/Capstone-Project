@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
+import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
 import '../shared/accounts_screen.dart';
 import '../shared/announcements_screen.dart';
@@ -17,73 +18,75 @@ class ResidentServicesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = StateScope.of(context).strings;
+
     final modules = [
       _ServiceItem(
-        title: 'Announcements',
-        subtitle: 'Society notices & updates',
+        title: s.tr('srv_announcements'),
+        subtitle: s.tr('srv_announcements_sub'),
         icon: Icons.campaign_rounded,
         color: AppTheme.navyPrimary,
         builder: (_) => const AnnouncementsScreen(),
       ),
       _ServiceItem(
-        title: 'MOM Documents',
-        subtitle: 'Minutes of Meetings',
+        title: s.tr('srv_mom'),
+        subtitle: s.tr('srv_mom_sub'),
         icon: Icons.description_rounded,
         color: AppTheme.skySecondary,
         builder: (_) => const DocumentsScreen(initialFilter: DocumentType.mom),
       ),
       _ServiceItem(
-        title: 'AGM & Event Letters',
-        subtitle: 'Annual reports & invites',
+        title: s.tr('srv_agm'),
+        subtitle: s.tr('srv_agm_sub'),
         icon: Icons.account_balance_rounded,
         color: AppTheme.navyLight,
         builder: (_) => const DocumentsScreen(initialFilter: DocumentType.agm),
       ),
       _ServiceItem(
-        title: 'Accounts & Expenses',
-        subtitle: 'Dues, receipts & ledger',
+        title: s.tr('srv_accounts'),
+        subtitle: s.tr('srv_accounts_sub'),
         icon: Icons.account_balance_wallet_rounded,
         color: AppTheme.success,
         builder: (_) => const AccountsScreen(),
       ),
       _ServiceItem(
-        title: 'Parking Info',
-        subtitle: 'Slots & visitor bays',
+        title: s.tr('srv_parking'),
+        subtitle: s.tr('srv_parking_sub'),
         icon: Icons.local_parking_rounded,
         color: AppTheme.skySecondary,
         builder: (_) => const ParkingScreen(),
       ),
       _ServiceItem(
-        title: 'Flat Sale & Rent',
-        subtitle: 'Verified society listings',
+        title: s.tr('srv_properties'),
+        subtitle: s.tr('srv_properties_sub'),
         icon: Icons.home_work_rounded,
         color: AppTheme.navyPrimary,
         builder: (_) => const PropertiesScreen(),
       ),
       _ServiceItem(
-        title: 'Security & Staff',
-        subtitle: 'Guards, plumber, shifts',
+        title: s.tr('srv_staff'),
+        subtitle: s.tr('srv_staff_sub'),
         icon: Icons.security_rounded,
         color: AppTheme.warning,
         builder: (_) => const StaffScreen(),
       ),
       _ServiceItem(
-        title: 'Domestic Workers',
-        subtitle: 'Register & track passes',
+        title: s.tr('srv_workers'),
+        subtitle: s.tr('srv_workers_sub'),
         icon: Icons.badge_rounded,
         color: AppTheme.navyLight,
         builder: (_) => const DomesticWorkersScreen(),
       ),
       _ServiceItem(
-        title: 'Emergency Contacts',
-        subtitle: 'SOS, Police, Fire, Lift',
+        title: s.tr('srv_emergency'),
+        subtitle: s.tr('srv_emergency_sub'),
         icon: Icons.emergency_rounded,
         color: AppTheme.danger,
         builder: (_) => const EmergencyContactsScreen(),
       ),
       _ServiceItem(
-        title: 'AI Doc Search',
-        subtitle: 'Smart semantic search',
+        title: s.tr('srv_ai_search'),
+        subtitle: s.tr('srv_ai_search_sub'),
         icon: Icons.manage_search_rounded,
         color: AppTheme.skySecondary,
         builder: (_) => const AiDocumentSearchScreen(),
@@ -93,18 +96,18 @@ class ResidentServicesScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'All Society Services',
-          style: TextStyle(
+        Text(
+          s.tr('all_services'),
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
             color: AppTheme.navyPrimary,
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Access every society facility, record, and directory from one place.',
-          style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+        Text(
+          s.tr('all_services_sub'),
+          style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
         ),
         const SizedBox(height: 16),
         LayoutBuilder(

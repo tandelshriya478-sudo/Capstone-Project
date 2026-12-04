@@ -16,13 +16,13 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
   final _queryCtrl = TextEditingController();
   String _query = '';
 
-  static const _sampleQueries = [
-    'EV charging tariff',
-    'solar rooftop',
-    'CCTV basement',
-    'fire lift safety',
-    'domestic gate pass',
-    'winter cultural fest',
+  static const _sampleKeys = [
+    'sample_ev',
+    'sample_solar',
+    'sample_cctv',
+    'sample_fire',
+    'sample_pass',
+    'sample_fest',
   ];
 
   @override
@@ -34,10 +34,11 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final results = AiService.searchDocuments(_query, state.documents);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('AI Document Search')),
+      appBar: AppBar(title: Text(s.tr('ai_search_title'))),
       body: Column(
         children: [
           Container(
@@ -50,7 +51,7 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                   controller: _queryCtrl,
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: 'Ask or search MOM, AGM, Event Letters...',
+                    hintText: s.tr('ai_search_hint'),
                     prefixIcon: const Icon(Icons.manage_search_rounded),
                     suffixIcon: _query.isNotEmpty
                         ? IconButton(
@@ -68,10 +69,10 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                   height: 36,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    itemCount: _sampleQueries.length,
+                    itemCount: _sampleKeys.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (_, i) {
-                      final q = _sampleQueries[i];
+                      final q = s.tr(_sampleKeys[i]);
                       return ActionChip(
                         label: Text(q, style: const TextStyle(fontSize: 12)),
                         onPressed: () {
@@ -87,11 +88,10 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
           ),
           Expanded(
             child: results.isEmpty
-                ? const EmptyStateView(
+                ? EmptyStateView(
                     icon: Icons.search_off_rounded,
-                    title: 'No Semantic Matches Found',
-                    subtitle:
-                        'Try keywords like "solar", "CCTV", "parking", "AGM", or "safety".',
+                    title: s.tr('no_semantic_matches'),
+                    subtitle: s.tr('try_keywords'),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
@@ -109,14 +109,14 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                             Row(
                               children: [
                                 StatusBadge(
-                                  label: match.document.type.label,
+                                  label: s.docTypeLabel(match.document.type),
                                   textColor: AppTheme.navyPrimary,
                                   bgColor: AppTheme.skySoft,
                                 ),
                                 const Spacer(),
                                 if (_query.trim().isNotEmpty)
                                   StatusBadge(
-                                    label: '$pct% AI Match',
+                                    label: '$pct% ${s.tr('ai_match')}',
                                     textColor: AppTheme.success,
                                     bgColor: AppTheme.successSoft,
                                     icon: Icons.auto_awesome_rounded,
@@ -125,7 +125,8 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              match.document.title,
+                              s.dummy('${match.document.id}.title',
+                                  match.document.title),
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
@@ -141,7 +142,10 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                match.matchedSnippet,
+                                _query.trim().isEmpty
+                                    ? s.dummy('${match.document.id}.sum',
+                                        match.matchedSnippet)
+                                    : match.matchedSnippet,
                                 style: const TextStyle(
                                   fontSize: 12.8,
                                   color: AppTheme.textSecondary,

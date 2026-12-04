@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/property_listing_model.dart';
@@ -20,6 +21,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   @override
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
+    final s = state.strings;
     final canManage = widget.allowManagement || state.isCommittee;
 
     final listings = state.propertyListings.where((p) {
@@ -29,11 +31,11 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Flat Selling & Rental')),
+      appBar: AppBar(title: Text(s.tr('flat_selling_rental'))),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddPropertyModal(context),
+        onPressed: () => _showAddPropertyModal(context, s),
         icon: const Icon(Icons.add_home_rounded),
-        label: const Text('Post Listing'),
+        label: Text(s.tr('post_listing')),
       ),
       body: Column(
         children: [
@@ -44,7 +46,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
               scrollDirection: Axis.horizontal,
               children: [
                 ChoiceChip(
-                  label: const Text('All Listings'),
+                  label: Text(s.tr('all_listings')),
                   selected: _filterType == null,
                   onSelected: (_) => setState(() => _filterType = null),
                 ),
@@ -53,7 +55,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   (t) => Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(t.label),
+                      label: Text(s.listingTypeLabel(t)),
                       selected: _filterType == t,
                       onSelected: (_) => setState(() => _filterType = t),
                     ),
@@ -64,10 +66,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
           ),
           Expanded(
             child: listings.isEmpty
-                ? const EmptyStateView(
+                ? EmptyStateView(
                     icon: Icons.home_work_outlined,
-                    title: 'No Property Listings',
-                    subtitle: 'No approved flats match your selected filter.',
+                    title: s.tr('no_property_listings'),
+                    subtitle: s.tr('no_approved_flats'),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
@@ -83,7 +85,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             Row(
                               children: [
                                 StatusBadge(
-                                  label: prop.type.label,
+                                  label: s.listingTypeLabel(prop.type),
                                   textColor: isSale
                                       ? AppTheme.navyPrimary
                                       : AppTheme.skySecondary,
@@ -93,7 +95,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 StatusBadge(
-                                  label: prop.isAvailable ? 'Available' : 'Closed',
+                                  label: prop.isAvailable
+                                      ? s.tr('available')
+                                      : s.tr('closed'),
                                   textColor: prop.isAvailable
                                       ? AppTheme.success
                                       : AppTheme.textMuted,
@@ -103,15 +107,15 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                 ),
                                 if (canManage && !prop.isApproved) ...[
                                   const SizedBox(width: 8),
-                                  const StatusBadge(
-                                    label: 'Pending Approval',
+                                  StatusBadge(
+                                    label: s.tr('pending_approval'),
                                     textColor: AppTheme.warning,
                                     bgColor: AppTheme.warningSoft,
                                   ),
                                 ],
                                 const Spacer(),
                                 Text(
-                                  prop.priceDisplay,
+                                  s.dummy('${prop.id}.price', prop.priceDisplay),
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
@@ -122,7 +126,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              '${prop.flatNumber} (${prop.wing}) • ${prop.title}',
+                              '${prop.flatNumber} (${prop.wing}) • ${s.dummy('${prop.id}.title', prop.title)}',
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
@@ -131,7 +135,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${prop.bhk} • ${prop.areaSqFt} sq.ft • ${prop.furnishing}',
+                              '${prop.bhk} • ${prop.areaSqFt} sq.ft • ${s.term(prop.furnishing)}',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
@@ -140,7 +144,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              prop.description,
+                              s.dummy('${prop.id}.desc', prop.description),
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: AppTheme.textSecondary,
@@ -152,7 +156,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    'Owner: ${prop.ownerName}',
+                                    '${s.tr('owner_prefix')}: ${prop.ownerName}',
                                     style: const TextStyle(
                                       fontSize: 12.5,
                                       color: AppTheme.textMuted,
@@ -160,9 +164,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                   ),
                                 ),
                                 OutlinedButton.icon(
-                                  onPressed: () => _showContactDialog(context, prop),
+                                  onPressed: () =>
+                                      _showContactDialog(context, prop, s),
                                   icon: const Icon(Icons.call_outlined, size: 16),
-                                  label: const Text('Contact'),
+                                  label: Text(s.tr('contact')),
                                   style: OutlinedButton.styleFrom(
                                     minimumSize: Size.zero,
                                     padding: const EdgeInsets.symmetric(
@@ -182,16 +187,17 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                     icon: Icon(prop.isApproved
                                         ? Icons.unpublished_outlined
                                         : Icons.verified_outlined),
-                                    label: Text(
-                                        prop.isApproved ? 'Unapprove' : 'Approve'),
+                                    label: Text(prop.isApproved
+                                        ? s.tr('unapprove')
+                                        : s.tr('approve')),
                                   ),
                                   TextButton.icon(
                                     onPressed: () => StateScope.read(context)
                                         .togglePropertyAvailability(prop.id),
                                     icon: const Icon(Icons.swap_horiz_rounded),
                                     label: Text(prop.isAvailable
-                                        ? 'Mark Closed'
-                                        : 'Reopen'),
+                                        ? s.tr('mark_closed')
+                                        : s.tr('reopen')),
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.delete_outline,
@@ -213,39 +219,42 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
     );
   }
 
-  void _showContactDialog(BuildContext context, PropertyListingModel prop) {
+  void _showContactDialog(
+      BuildContext context, PropertyListingModel prop, AppStrings s) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: Text('Contact ${prop.ownerName}'),
+        title: Text('${s.tr('contact_prefix')} ${prop.ownerName}'),
         content: Text(
-          'Flat: ${prop.flatNumber} (${prop.wing})\nPhone: ${prop.contactPhone}\n\nSociety office will also log your viewing inquiry.',
+          '${s.tr('flat_number')}: ${prop.flatNumber} (${prop.wing})\n${s.tr('phone')}: ${prop.contactPhone}\n\n${s.tr('inquiry_note')}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
+            child: Text(s.tr('close')),
           ),
           FilledButton(
             onPressed: () {
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Inquiry sent to ${prop.ownerName} (${prop.contactPhone})'),
+                  content: Text(
+                      '${s.tr('inquiry_sent')} ${prop.ownerName} (${prop.contactPhone})'),
                 ),
               );
             },
-            child: const Text('Request Callback'),
+            child: Text(s.tr('request_callback')),
           ),
         ],
       ),
     );
   }
 
-  void _showAddPropertyModal(BuildContext context) {
+  void _showAddPropertyModal(BuildContext context, AppStrings s) {
     final formKey = GlobalKey<FormState>();
     final state = StateScope.read(context);
-    final flatCtrl = TextEditingController(text: state.currentUser?.flatNumber ?? '');
+    final flatCtrl =
+        TextEditingController(text: state.currentUser?.flatNumber ?? '');
     final titleCtrl = TextEditingController();
     final areaCtrl = TextEditingController(text: '1150');
     final priceCtrl = TextEditingController();
@@ -276,9 +285,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Post Flat for Sale / Rent',
-                    style: TextStyle(
+                  Text(
+                    s.tr('post_flat_title'),
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.navyPrimary,
@@ -286,12 +295,16 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   ),
                   const SizedBox(height: 12),
                   SegmentedButton<ListingType>(
-                    segments: const [
-                      ButtonSegment(value: ListingType.rent, label: Text('For Rent')),
-                      ButtonSegment(value: ListingType.sale, label: Text('For Sale')),
+                    segments: [
+                      ButtonSegment(
+                          value: ListingType.rent,
+                          label: Text(s.listingTypeLabel(ListingType.rent))),
+                      ButtonSegment(
+                          value: ListingType.sale,
+                          label: Text(s.listingTypeLabel(ListingType.sale))),
                     ],
                     selected: {type},
-                    onSelectionChanged: (s) => setSheet(() => type = s.first),
+                    onSelectionChanged: (set) => setSheet(() => type = set.first),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -299,15 +312,17 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                       Expanded(
                         child: TextFormField(
                           controller: flatCtrl,
-                          validator: (v) => Validators.requiredField(v, 'Flat No'),
-                          decoration: const InputDecoration(labelText: 'Flat Number'),
+                          validator: (v) =>
+                              Validators.requiredField(v, s.tr('flat_number'), s),
+                          decoration:
+                              InputDecoration(labelText: s.tr('flat_number')),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: wing,
-                          decoration: const InputDecoration(labelText: 'Wing'),
+                          decoration: InputDecoration(labelText: s.tr('wing')),
                           items: const ['Wing A', 'Wing B', 'Wing C']
                               .map((w) => DropdownMenuItem(value: w, child: Text(w)))
                               .toList(),
@@ -321,9 +336,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: titleCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Listing Title'),
-                    decoration: const InputDecoration(
-                      labelText: 'Headline',
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('headline'), s),
+                    decoration: InputDecoration(
+                      labelText: s.tr('headline'),
                       hintText: 'e.g. Spacious 2 BHK with Balcony',
                     ),
                   ),
@@ -333,7 +349,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: bhk,
-                          decoration: const InputDecoration(labelText: 'Config'),
+                          decoration: InputDecoration(labelText: s.tr('config')),
                           items: const ['1 BHK', '2 BHK', '3 BHK', '4 BHK']
                               .map((b) => DropdownMenuItem(value: b, child: Text(b)))
                               .toList(),
@@ -347,8 +363,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                         child: TextFormField(
                           controller: areaCtrl,
                           keyboardType: TextInputType.number,
-                          validator: (v) => Validators.positiveNumber(v, 'Area'),
-                          decoration: const InputDecoration(labelText: 'Area (sq.ft)'),
+                          validator: (v) =>
+                              Validators.positiveNumber(v, s.tr('area_sqft'), s),
+                          decoration:
+                              InputDecoration(labelText: s.tr('area_sqft')),
                         ),
                       ),
                     ],
@@ -356,10 +374,16 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: priceCtrl,
-                    validator: (v) => Validators.requiredField(v, 'Price / Rent'),
+                    validator: (v) => Validators.requiredField(
+                        v,
+                        type == ListingType.sale
+                            ? s.tr('expected_price')
+                            : s.tr('monthly_rent'),
+                        s),
                     decoration: InputDecoration(
-                      labelText:
-                          type == ListingType.sale ? 'Expected Price' : 'Monthly Rent',
+                      labelText: type == ListingType.sale
+                          ? s.tr('expected_price')
+                          : s.tr('monthly_rent'),
                       hintText: type == ListingType.sale
                           ? 'e.g. Rs. 1.15 Cr'
                           : 'e.g. Rs. 36,000 / month',
@@ -368,12 +392,15 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: furnishing,
-                    decoration: const InputDecoration(labelText: 'Furnishing'),
+                    decoration: InputDecoration(labelText: s.tr('furnishing')),
                     items: const [
                       'Unfurnished',
                       'Semi-Furnished',
                       'Fully Furnished',
-                    ].map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
+                    ]
+                        .map((f) => DropdownMenuItem(
+                            value: f, child: Text(s.term(f))))
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) setSheet(() => furnishing = v);
                     },
@@ -382,8 +409,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   TextFormField(
                     controller: descCtrl,
                     maxLines: 3,
-                    validator: (v) => Validators.requiredField(v, 'Description'),
-                    decoration: const InputDecoration(labelText: 'Flat Highlights'),
+                    validator: (v) =>
+                        Validators.requiredField(v, s.tr('flat_highlights'), s),
+                    decoration:
+                        InputDecoration(labelText: s.tr('flat_highlights')),
                   ),
                   const SizedBox(height: 18),
                   ElevatedButton(
@@ -405,13 +434,13 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                         SnackBar(
                           content: Text(
                             state.isCommittee
-                                ? 'Listing published!'
-                                : 'Listing submitted for committee approval!',
+                                ? s.tr('listing_published')
+                                : s.tr('listing_submitted'),
                           ),
                         ),
                       );
                     },
-                    child: const Text('Submit Listing'),
+                    child: Text(s.tr('submit_listing')),
                   ),
                 ],
               ),

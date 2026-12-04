@@ -1,10 +1,11 @@
 import '../core/constants/app_constants.dart';
+import '../core/localization/app_strings.dart';
 import '../models/complaint_model.dart';
 import '../models/document_model.dart';
 
 class AiDocumentMatch {
   final SocietyDocumentModel document;
-  final double relevanceScore; // 0.0 to 1.0
+  final double relevanceScore;
   final String matchedSnippet;
   final List<String> matchedKeywords;
 
@@ -28,33 +29,26 @@ class AiChatReply {
   });
 }
 
-/// Simulated AI/ML Service.
-///
-/// Future integration note:
-/// Replace these deterministic frontend heuristics with HTTP calls to the
-/// Python (Scikit-learn / NLTK / TF-IDF / RAG) backend endpoints declared in
-/// [AppConstants].
+/// Simulated AI/ML Service supporting multi-language assistant responses.
 class AiService {
   AiService._();
 
-  /// Predicts complaint category and priority from title + description.
-  /// Mirrors a future Scikit-learn text classifier endpoint.
   static ({ComplaintCategory category, ComplaintPriority priority, double confidence})
       predictComplaintMetadata(String title, String description) {
     final text = '$title $description'.toLowerCase();
 
     ComplaintCategory category = ComplaintCategory.housekeeping;
-    if (_containsAny(text, ['water', 'leak', 'pipe', 'tap', 'drain', 'seepage', 'plumb'])) {
+    if (_containsAny(text, ['water', 'leak', 'pipe', 'tap', 'drain', 'seepage', 'plumb', 'पानी', 'पाणी'])) {
       category = ComplaintCategory.plumbing;
-    } else if (_containsAny(text, ['light', 'power', 'electric', 'wire', 'bulb', 'short', 'flicker'])) {
+    } else if (_containsAny(text, ['light', 'power', 'electric', 'wire', 'bulb', 'short', 'flicker', 'बिजली', 'वीज'])) {
       category = ComplaintCategory.electrical;
-    } else if (_containsAny(text, ['lift', 'elevator', 'button', 'stuck', 'lobby'])) {
+    } else if (_containsAny(text, ['lift', 'elevator', 'button', 'stuck', 'lobby', 'लिफ्ट'])) {
       category = ComplaintCategory.lift;
-    } else if (_containsAny(text, ['park', 'car', 'bike', 'vehicle', 'slot', 'ev'])) {
+    } else if (_containsAny(text, ['park', 'car', 'bike', 'vehicle', 'slot', 'ev', 'पार्किंग'])) {
       category = ComplaintCategory.parking;
-    } else if (_containsAny(text, ['guard', 'gate', 'cctv', 'security', 'visitor', 'theft'])) {
+    } else if (_containsAny(text, ['guard', 'gate', 'cctv', 'security', 'visitor', 'theft', 'सुरक्षा'])) {
       category = ComplaintCategory.security;
-    } else if (_containsAny(text, ['noise', 'loud', 'drill', 'music', 'party'])) {
+    } else if (_containsAny(text, ['noise', 'loud', 'drill', 'music', 'party', 'शोर', 'आवाज'])) {
       category = ComplaintCategory.noise;
     }
 
@@ -71,7 +65,6 @@ class AiService {
     return (category: category, priority: priority, confidence: confidence);
   }
 
-  /// Simulated TF-IDF / semantic keyword search across MOM, AGM, Event Letters & Circulars.
   static List<AiDocumentMatch> searchDocuments(
     String query,
     List<SocietyDocumentModel> docs,
@@ -130,7 +123,8 @@ class AiService {
       }
 
       if (score > 0) {
-        final normalized = (score / (tokens.isEmpty ? 1 : tokens.length)).clamp(0.35, 0.99);
+        final normalized =
+            (score / (tokens.isEmpty ? 1 : tokens.length)).clamp(0.35, 0.99);
         final snippet = _extractBestSnippet(doc, tokens);
         matches.add(
           AiDocumentMatch(
@@ -158,95 +152,92 @@ class AiService {
     return doc.summary;
   }
 
-  /// Generates realistic SocietyAI Assistant replies using live dummy app context.
   static AiChatReply generateAssistantReply(
     String userMessage, {
+    required AppLanguage language,
     required String residentName,
     required String flatNumber,
     required double pendingMaintenanceTotal,
     required int openComplaintsCount,
     required List<ComplaintModel> complaints,
   }) {
+    final s = AppStrings(language);
     final msg = userMessage.toLowerCase();
 
-    if (_containsAny(msg, ['due', 'maintenance', 'bill', 'pay', 'account', 'fee'])) {
+    if (_containsAny(msg, ['due', 'maintenance', 'bill', 'pay', 'account', 'fee', 'बकाया', 'थकित', 'મેન્ટેનન્સ', 'பராமரிப்பு', 'మెయింటెనెన్స్', 'ನಿರ್ವಹಣಾ', 'রক্ষণাবেক্ষণ'])) {
+      final amountText = 'Rs. ${pendingMaintenanceTotal.toStringAsFixed(0)}';
       if (pendingMaintenanceTotal > 0) {
         return AiChatReply(
           text:
-              'Hi $residentName, your flat $flatNumber currently has Rs. ${pendingMaintenanceTotal.toStringAsFixed(0)} in pending maintenance dues (December 2026). You can clear it in one tap from Accounts & Expenses.',
-          suggestedActionLabel: 'Open Accounts & Pay',
+              '${s.hello} $residentName ($flatNumber): ${s.tr('maintenance_due')} = $amountText.',
+          suggestedActionLabel: s.tr('pay_now'),
           suggestedRouteKey: 'accounts',
         );
       }
       return AiChatReply(
-        text:
-            'Great news, $residentName! All maintenance dues for flat $flatNumber are paid up to date. You can view your receipts anytime in Accounts & Expenses.',
-        suggestedActionLabel: 'View Receipts',
+        text: '${s.hello} $residentName ($flatNumber): ${s.tr('all_clear')}',
+        suggestedActionLabel: s.tr('view_ledger'),
         suggestedRouteKey: 'accounts',
       );
     }
 
-    if (_containsAny(msg, ['complaint', 'leak', 'lift', 'issue', 'ticket', 'status'])) {
+    if (_containsAny(msg, ['complaint', 'leak', 'lift', 'issue', 'ticket', 'status', 'शिकायत', 'तक्रार', 'ફરિયાદ', 'புகார்', 'ఫిర్యాదు', 'ದೂರು', 'অভিযোগ'])) {
       final latest = complaints.isNotEmpty ? complaints.first : null;
       final latestInfo = latest != null
-          ? 'Latest ticket ${latest.id} ("${latest.title}") is currently "${latest.status.label}" with ${latest.priority.label} priority.'
-          : 'You have no active tickets.';
+          ? '${latest.id}: "${latest.title}" (${s.statusLabel(latest.status)} • ${s.priorityLabel(latest.priority)})'
+          : s.tr('no_complaints');
       return AiChatReply(
-        text:
-            'There are currently $openComplaintsCount open complaints in the society. $latestInfo Would you like to register a new complaint or track existing ones?',
-        suggestedActionLabel: 'Go to Complaints',
+        text: '${s.tr('open_tickets')}: $openComplaintsCount\n$latestInfo',
+        suggestedActionLabel: s.tr('tab_complaints'),
         suggestedRouteKey: 'complaints',
       );
     }
 
-    if (_containsAny(msg, ['agm', 'mom', 'meeting', 'document', 'notice', 'event', 'solar'])) {
-      return const AiChatReply(
+    if (_containsAny(msg, ['agm', 'mom', 'meeting', 'document', 'notice', 'event', 'solar', 'एजीएम', 'एमओएम', 'દસ્તાવેજ', 'ஆவண', 'పత్రాల', 'ದಾಖಲೆ', 'নথি'])) {
+      return AiChatReply(
         text:
-            'The Annual General Meeting (AGM) is scheduled for Sunday, 20th December at 10:30 AM in the Society Clubhouse. I also indexed the Nov 2026 MOM, AGM Financial Pack, and Winter Cultural Fest Event Letter.',
-        suggestedActionLabel: 'Search Documents with AI',
+            '${s.tr('srv_agm')}: 20 Dec, 10:30 AM • ${s.tr('srv_mom')} & ${s.tr('srv_ai_search')}.',
+        suggestedActionLabel: s.tr('ai_doc_search'),
         suggestedRouteKey: 'ai_search',
       );
     }
 
-    if (_containsAny(msg, ['park', 'car', 'bike', 'rfid', 'ev', 'visitor'])) {
+    if (_containsAny(msg, ['park', 'car', 'bike', 'rfid', 'ev', 'visitor', 'पार्किंग', 'પાર્કિંગ', 'பார்க்கிங்', 'పార్కింగ్', 'ಪಾರ್ಕಿಂಗ್', 'পার্কিং'])) {
       return AiChatReply(
         text:
-            'For flat $flatNumber, your allotted slots are P1-A402 (4-Wheeler) and ST-2W-12 (2-Wheeler). Visitor cars are allowed in VIS-01 & VIS-02 via gate OTP, and EV charging tariff is Rs. 9.50/kWh.',
-        suggestedActionLabel: 'View Parking Details',
+            '$flatNumber • ${s.tr('parking_information')}: P1-A402 & ST-2W-12 (EV: Rs. 9.50/kWh).',
+        suggestedActionLabel: s.tr('srv_parking'),
         suggestedRouteKey: 'parking',
       );
     }
 
-    if (_containsAny(msg, ['maid', 'cook', 'worker', 'domestic', 'pass', 'driver'])) {
-      return const AiChatReply(
-        text:
-            'Every domestic worker needs a society QR Gate Pass. Lakshmi Bai (House Maid) and Raju Gupta (Car Cleaner) are verified for A-402. You can register new staff or view live entry logs in Domestic Workers.',
-        suggestedActionLabel: 'Manage Domestic Workers',
+    if (_containsAny(msg, ['maid', 'cook', 'worker', 'domestic', 'pass', 'driver', 'कामगार', 'ઘરેલુ', 'பணியாளர்', 'పనివారి', 'ಮನೆಕೆಲಸ', 'গৃহকর্মী'])) {
+      return AiChatReply(
+        text: '${s.tr('domestic_workers_passes')} • ${s.tr('verified_pass')}.',
+        suggestedActionLabel: s.tr('dom_staff'),
         suggestedRouteKey: 'workers',
       );
     }
 
-    if (_containsAny(msg, ['emergency', 'police', 'fire', 'ambulance', 'guard', 'help'])) {
-      return const AiChatReply(
+    if (_containsAny(msg, ['emergency', 'police', 'fire', 'ambulance', 'guard', 'help', 'आपातकालीन', 'आपत्कालीन', 'ઇમરજન્સી', 'அவசர', 'అత్యవసర', 'ತುರ್ತು', 'জরুরি'])) {
+      return AiChatReply(
         text:
-            'For urgent help: Main Gate Security Desk is +91 22 2774 0100 (Ext. 100), Police is 112, Fire is 101, and Ambulance is 108.',
-        suggestedActionLabel: 'Open Emergency Contacts',
+            '${s.tr('emergency_contacts')}: +91 22 2774 0100 | 112 | 101 | 108',
+        suggestedActionLabel: s.tr('emergency_contacts'),
         suggestedRouteKey: 'emergency',
       );
     }
 
     if (_containsAny(msg, ['rent', 'sell', 'flat', 'buy', 'property'])) {
-      return const AiChatReply(
-        text:
-            'There are active verified listings in Azure Heights—including a 2 BHK for sale in A-704 (Rs. 1.25 Cr) and a 3 BHK for rent in B-502 (Rs. 44,000/mo).',
-        suggestedActionLabel: 'Browse Flat Listings',
+      return AiChatReply(
+        text: '${s.tr('flat_selling_rental')}: A-704 (Rs. 1.25 Cr), B-502 (Rs. 44,000).',
+        suggestedActionLabel: s.tr('srv_properties'),
         suggestedRouteKey: 'properties',
       );
     }
 
-    return const AiChatReply(
-      text:
-          'I can help you check maintenance dues, register or track complaints, search MOM/AGM documents with AI, check parking allocations, verify domestic worker gate passes, or pull up emergency contacts. What would you like to check?',
+    return AiChatReply(
+      text: '${s.hello} $residentName! ${s.tr('ask_ai_sub')}',
     );
   }
 

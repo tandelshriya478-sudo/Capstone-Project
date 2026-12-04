@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants/app_constants.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
+import '../services/state_scope.dart';
 
-/// Monthly Raised vs Resolved complaint trend bar+line chart using CustomPainter.
 class MonthlyComplaintTrendChart extends StatelessWidget {
   final List<Map<String, dynamic>> monthlyData;
 
@@ -12,14 +12,16 @@ class MonthlyComplaintTrendChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = StateScope.of(context).strings;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            _legendDot(AppTheme.navyPrimary, 'Raised'),
+            _legendDot(AppTheme.navyPrimary, s.tr('raised')),
             const SizedBox(width: 16),
-            _legendDot(AppTheme.skySecondary, 'Resolved'),
+            _legendDot(AppTheme.skySecondary, s.tr('resolved')),
           ],
         ),
         const SizedBox(height: 14),
@@ -41,7 +43,8 @@ class MonthlyComplaintTrendChart extends StatelessWidget {
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+          decoration:
+              BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
         ),
         const SizedBox(width: 6),
         Text(
@@ -82,7 +85,7 @@ class _TrendChartPainter extends CustomPainter {
       ..color = AppTheme.borderLight
       ..strokeWidth = 1;
 
-    final labelStyle = const TextStyle(color: AppTheme.textMuted, fontSize: 10.5);
+    const labelStyle = TextStyle(color: AppTheme.textMuted, fontSize: 10.5);
 
     for (int i = 0; i <= 4; i++) {
       final y = topPad + chartH - (chartH * i / 4);
@@ -110,12 +113,14 @@ class _TrendChartPainter extends CustomPainter {
       final resolvedH = (resolved / step) * chartH;
 
       final rRect1 = RRect.fromRectAndCorners(
-        Rect.fromLTWH(centerX - barWidth - 2, topPad + chartH - raisedH, barWidth, raisedH),
+        Rect.fromLTWH(
+            centerX - barWidth - 2, topPad + chartH - raisedH, barWidth, raisedH),
         topLeft: const Radius.circular(4),
         topRight: const Radius.circular(4),
       );
       final rRect2 = RRect.fromRectAndCorners(
-        Rect.fromLTWH(centerX + 2, topPad + chartH - resolvedH, barWidth, resolvedH),
+        Rect.fromLTWH(
+            centerX + 2, topPad + chartH - resolvedH, barWidth, resolvedH),
         topLeft: const Radius.circular(4),
         topRight: const Radius.circular(4),
       );
@@ -134,15 +139,16 @@ class _TrendChartPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(centerX - tp.width / 2, size.height - bottomPad + 6));
+      tp.paint(
+          canvas, Offset(centerX - tp.width / 2, size.height - bottomPad + 6));
     }
   }
 
   @override
-  bool shouldRepaint(covariant _TrendChartPainter oldDelegate) => oldDelegate.data != data;
+  bool shouldRepaint(covariant _TrendChartPainter oldDelegate) =>
+      oldDelegate.data != data;
 }
 
-/// Priority breakdown horizontal distribution + donut chart.
 class PriorityDistributionChart extends StatelessWidget {
   final Map<ComplaintPriority, int> counts;
 
@@ -150,9 +156,10 @@ class PriorityDistributionChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = StateScope.of(context).strings;
     final total = counts.values.fold<int>(0, (a, b) => a + b);
     if (total == 0) {
-      return const Text('No complaints recorded yet.');
+      return Text(s.tr('no_complaints_yet'));
     }
 
     return Row(
@@ -174,9 +181,9 @@ class PriorityDistributionChart extends StatelessWidget {
                       color: AppTheme.navyPrimary,
                     ),
                   ),
-                  const Text(
-                    'Total',
-                    style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                  Text(
+                    s.tr('total_label'),
+                    style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
                   ),
                 ],
               ),
@@ -202,7 +209,7 @@ class PriorityDistributionChart extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${p.label} Priority',
+                        '${s.priorityLabel(p)} ${s.tr('priority_suffix')}',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,

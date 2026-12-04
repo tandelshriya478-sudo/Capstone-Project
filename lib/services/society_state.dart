@@ -65,6 +65,16 @@ class SocietyState extends ChangeNotifier {
   void setLanguage(AppLanguage language) {
     if (_selectedLanguage == language) return;
     _selectedLanguage = language;
+    if (_chatMessages.length == 1 && !_chatMessages.first.isUser) {
+      _chatMessages = [
+        ChatMessageModel(
+          id: _chatMessages.first.id,
+          text: '${strings.hello}! ${strings.tr('ask_ai_sub')}',
+          isUser: false,
+          timestamp: _chatMessages.first.timestamp,
+        ),
+      ];
+    }
     notifyListeners();
   }
 
@@ -553,6 +563,7 @@ class SocietyState extends ChangeNotifier {
 
     final reply = AiService.generateAssistantReply(
       trimmed,
+      language: _selectedLanguage,
       residentName: _currentUser?.name.split(' ').first ?? 'Resident',
       flatNumber: _currentUser?.flatNumber ?? 'A-402',
       pendingMaintenanceTotal: currentResidentPendingAmount,
