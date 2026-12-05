@@ -118,6 +118,25 @@ class Validators {
     return null;
   }
 
+  static String? emailOrPhone(String? value, [AppStrings? strings]) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Email or mobile number is required';
+    }
+    final trimmed = value.trim();
+    if (trimmed.contains('@')) {
+      final regex = RegExp(r'^[\w\.-]+@[\w\.-]+\.\w{2,}$');
+      if (!regex.hasMatch(trimmed)) {
+        return strings?.tr('invalid_email') ?? 'Enter a valid email address';
+      }
+      return null;
+    }
+    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 10) {
+      return 'Enter a valid email or 10-digit mobile number';
+    }
+    return null;
+  }
+
   static String? password(String? value, [AppStrings? strings]) {
     if (value == null || value.isEmpty) {
       return strings?.tr('password_required') ?? 'Password is required';

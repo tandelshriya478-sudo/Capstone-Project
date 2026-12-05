@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart' show ChangeNotifier, ThemeMode;
 
 import '../core/constants/app_constants.dart';
 import '../core/localization/app_strings.dart';
-import '../data/dummy_data.dart';
 import '../models/account_model.dart';
 import '../models/announcement_model.dart';
 import '../models/chat_message_model.dart';
@@ -12,54 +11,32 @@ import '../models/domestic_worker_model.dart';
 import '../models/emergency_contact_model.dart';
 import '../models/parking_model.dart';
 import '../models/property_listing_model.dart';
+import '../models/society_model.dart';
 import '../models/staff_model.dart';
 import '../models/user_model.dart';
-import 'ai_service.dart';
+import 'society_backend.dart';
 
-/// Central reactive application state for the frontend-only build.
+/// Central reactive application state wired to [SocietyBackend].
 ///
-/// Designed as a clean facade over data collections so future Firebase
-/// (Auth, Firestore, Storage, FCM) and Python AI/ML repositories can plug in
-/// without rewriting UI screens.
+/// Enforces role-based authorization and strict society-level data isolation
+/// across multiple societies.
 class SocietyState extends ChangeNotifier {
+  final SocietyBackend _backend;
   UserModel? _currentUser;
   AppLanguage _selectedLanguage = AppLanguage.english;
   ThemeMode _themeMode = ThemeMode.light;
 
-  late List<AnnouncementModel> _announcements;
-  late List<SocietyDocumentModel> _documents;
-  late List<AccountTransactionModel> _transactions;
-  late List<MaintenanceDueModel> _maintenanceDues;
-  late List<ComplaintModel> _complaints;
-  late List<ParkingSlotModel> _parkingSlots;
-  late List<PropertyListingModel> _propertyListings;
-  late List<StaffMemberModel> _staff;
-  late List<DomesticWorkerModel> _domesticWorkers;
-  late List<EmergencyContactModel> _emergencyContacts;
-  late List<ChatMessageModel> _chatMessages;
+  SocietyState({SocietyBackend? backend})
+      : _backend = backend ?? SocietyBackend();
 
-  SocietyState() {
-    _loadInitialDummyData();
-  }
+  SocietyBackend get backend => _backend;
 
-  void _loadInitialDummyData() {
-    _announcements = DummyData.initialAnnouncements();
-    _documents = DummyData.initialDocuments();
-    _transactions = DummyData.initialTransactions();
-    _maintenanceDues = DummyData.initialMaintenanceDues();
-    _complaints = DummyData.initialComplaints();
-    _parkingSlots = DummyData.initialParkingSlots();
-    _propertyListings = DummyData.initialPropertyListings();
-    _staff = DummyData.initialStaff();
-    _domesticWorkers = DummyData.initialDomesticWorkers();
-    _emergencyContacts = DummyData.initialEmergencyContacts();
-    _chatMessages = DummyData.initialAiChat();
-  }
+  String? get _actorId => _currentUser?.id;
 
-  // Getters
+  // -------------------- SESSION & ROLE GETTERS --------------------
+
   UserModel? get currentUser => _currentUser;
-  bool get isAuthenticated => _currentUser != null;
-  bool get isCommittee => _currentUser?.role == UserRole.committee;
+  SocietyModel? get currentSociety => _backend.getSocietyForActor(_actorId);
   AppLanguage get selectedLanguage => _selectedLanguage;
   AppStrings get strings => AppStrings(_selectedLanguage);
   ThemeMode get themeMode => _themeMode;
@@ -80,48 +57,78 @@ class SocietyState extends ChangeNotifier {
   void setLanguage(AppLanguage language) {
     if (_selectedLanguage == language) return;
     _selectedLanguage = language;
-    if (_chatMessages.length == 1 && !_chatMessages.first.isUser) {
-      _chatMessages = [
-        ChatMessageModel(
-          id: _chatMessages.first.id,
-          text: '${strings.hello}! ${strings.tr('ask_ai_sub')}',
-          isUser: false,
-          timestamp: _chatMessages.first.timestamp,
-        ),
-      ];
-    }
+    _backend.updateInitialChatGreeting(
+      _actorId,
+      '${strings.hello}! ${strings.tr('ask_ai_sub')}',
+    );
     notifyListeners();
   }
 
-  List<AnnouncementModel> get announcements => List.unmodifiable(_announcements);
-  List<SocietyDocumentModel> get documents => List.unmodifiable(_documents);
-  List<AccountTransactionModel> get transactions => List.unmodifiable(_transactions);
-  List<MaintenanceDueModel> get maintenanceDues => List.unmodifiable(_maintenanceDues);
-  List<ComplaintModel> get complaints => List.unmodifiable(_complaints);
-  List<ParkingSlotModel> get parkingSlots => List.unmodifiable(_parkingSlots);
-  List<PropertyListingModel> get propertyListings => List.unmodifiable(_propertyListings);
-  List<StaffMemberModel> get staff => List.unmodifiable(_staff);
-  List<DomesticWorkerModel> get domesticWorkers => List.unmodifiable(_domesticWorkers);
-  List<EmergencyContactModel> get emergencyContacts => List.unmodifiable(_emergencyContacts);
-  List<ChatMessageModel> get chatMessages => List.unmodifiable(_chatMessages);
+  bool get isAuthenticated =>
+      _currentUser != null && _currentUser!.isApproved;
 
-  int get totalFlats => DummyData.totalFlats;
-  int get totalResidents => DummyData.totalResidents;
+  bool get isCommittee =>
+      isAuthenticated && _currentUser!.role == UserRole.committee;
 
-  // Computed metrics
-  double get totalIncome => _transactions
+  bool get isApprovedResident =>
+      isAuthenticated && _currentUser!.role == UserRole.resident;
+
+  bool get canVerifyResidents =>
+      isCommittee && (_currentUser?.canVerifyResidents ?? false);
+
+  bool get canManageCommittee =>
+      isCommittee && (_currentUser?.canManageCommittee ?? false);
+
+  // -------------------- SOCIETY-ISOLATED COLLECTIONS --------------------
+
+  List<AnnouncementModel> get announcements =>
+      _backend.getAnnouncements(_actorId);
+
+  List<SocietyDocumentModel> get documents => _backend.getDocuments(_actorId);
+
+  List<AccountTransactionModel> get transactions =>
+      _backend.getTransactions(_actorId);
+
+  List<MaintenanceDueModel> get maintenanceDues =>
+      _backend.getMaintenanceDues(_actorId);
+
+  List<ComplaintModel> get complaints => _backend.getComplaints(_actorId);
+
+  List<ParkingSlotModel> get parkingSlots => _backend.getParkingSlots(_actorId);
+
+  List<PropertyListingModel> get propertyListings =>
+      _backend.getPropertyListings(_actorId);
+
+  List<StaffMemberModel> get staff => _backend.getStaff(_actorId);
+
+  List<DomesticWorkerModel> get domesticWorkers =>
+      _backend.getDomesticWorkers(_actorId);
+
+  List<EmergencyContactModel> get emergencyContacts =>
+      _backend.getEmergencyContacts(_actorId);
+
+  List<ChatMessageModel> get chatMessages => _backend.getChatMessages(_actorId);
+
+  int get totalFlats => _backend.getTotalFlats(_actorId);
+  int get totalResidents => _backend.getTotalResidents(_actorId);
+
+  // -------------------- COMPUTED METRICS --------------------
+
+  double get totalIncome => transactions
       .where((t) => t.type == TransactionType.income)
       .fold(0, (sum, t) => sum + t.amount);
 
-  double get totalExpense => _transactions
+  double get totalExpense => transactions
       .where((t) => t.type == TransactionType.expense)
       .fold(0, (sum, t) => sum + t.amount);
 
-  double get societyBalance => 2450000 + totalIncome - totalExpense;
+  double get societyBalance =>
+      _backend.getOpeningBalance(_actorId) + totalIncome - totalExpense;
 
   List<MaintenanceDueModel> get currentResidentDues {
-    final flat = _currentUser?.flatNumber ?? 'A-402';
-    return _maintenanceDues.where((d) => d.flatNumber == flat).toList();
+    final flat = _currentUser?.flatNumber;
+    if (flat == null) return const [];
+    return maintenanceDues.where((d) => d.flatNumber == flat).toList();
   }
 
   double get currentResidentPendingAmount => currentResidentDues
@@ -129,73 +136,180 @@ class SocietyState extends ChangeNotifier {
       .fold(0, (sum, d) => sum + d.amount);
 
   int get openComplaintsCount =>
-      _complaints.where((c) => c.status != ComplaintStatus.resolved).length;
+      complaints.where((c) => c.status != ComplaintStatus.resolved).length;
 
-  int get highPriorityOpenCount => _complaints
+  int get highPriorityOpenCount => complaints
       .where((c) =>
           c.status != ComplaintStatus.resolved &&
           c.priority == ComplaintPriority.high)
       .length;
 
   int get resolvedComplaintsCount =>
-      _complaints.where((c) => c.status == ComplaintStatus.resolved).length;
+      complaints.where((c) => c.status == ComplaintStatus.resolved).length;
 
-  // -------------------- AUTHENTICATION --------------------
+  // -------------------- AUTHENTICATION & REGISTRATION --------------------
 
-  void login({
-    required String email,
-    required UserRole role,
-    String? customName,
-    String? customFlat,
+  SocietyModel? findSocietyById(String societyId) =>
+      _backend.findSocietyById(societyId);
+
+  AuthOutcome loginWithCredentials({
+    required String identifier,
+    required String password,
   }) {
-    final template =
-        role == UserRole.committee ? DummyData.demoCommittee : DummyData.demoResident;
-    _currentUser = template.copyWith(
-      email: email.trim(),
-      name: (customName != null && customName.trim().isNotEmpty)
-          ? customName.trim()
-          : template.name,
-      flatNumber: (customFlat != null && customFlat.trim().isNotEmpty)
-          ? customFlat.trim().toUpperCase()
-          : template.flatNumber,
-      role: role,
+    final outcome = _backend.authenticate(
+      identifier: identifier,
+      password: password,
     );
-    notifyListeners();
+    if (outcome.isAuthenticated) {
+      _currentUser = outcome.user;
+      notifyListeners();
+    } else {
+      _currentUser = null;
+      notifyListeners();
+    }
+    return outcome;
   }
 
-  void register({
+  ({SocietyModel society, UserModel admin}) registerSociety({
+    required String societyName,
+    String? address,
+    int? buildingCount,
+    required String adminName,
+    required String adminEmail,
+    required String adminPhone,
+    String? designation,
+    String? flatNumber,
+    String? wing,
+    required String password,
+  }) {
+    final result = _backend.registerSociety(
+      societyName: societyName,
+      address: address,
+      buildingCount: buildingCount,
+      adminName: adminName,
+      adminEmail: adminEmail,
+      adminPhone: adminPhone,
+      designation: designation,
+      flatNumber: flatNumber,
+      wing: wing,
+      password: password,
+    );
+    _currentUser = result.admin;
+    notifyListeners();
+    return result;
+  }
+
+  ({UserModel user, SocietyModel society}) registerResident({
     required String name,
     required String email,
     required String phone,
+    required String societyId,
+    String? wing,
     required String flatNumber,
-    required String wing,
-    required UserRole role,
+    required String password,
   }) {
-    _currentUser = UserModel(
-      id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      flatNumber: flatNumber.trim().toUpperCase(),
-      wing: wing.trim(),
-      role: role,
-      designation: role == UserRole.committee ? 'Committee Member' : null,
+    final result = _backend.registerResident(
+      name: name,
+      email: email,
+      phone: phone,
+      societyId: societyId,
+      wing: wing,
+      flatNumber: flatNumber,
+      password: password,
     );
+    // Newly registered residents remain Pending Approval and are not signed into the dashboard.
+    _currentUser = null;
     notifyListeners();
-  }
-
-  void switchRolePreview(UserRole role) {
-    if (_currentUser == null) return;
-    _currentUser = _currentUser!.copyWith(
-      role: role,
-      designation: role == UserRole.committee ? 'Secretary' : null,
-    );
-    notifyListeners();
+    return result;
   }
 
   void logout() {
     _currentUser = null;
     notifyListeners();
+  }
+
+  // -------------------- RESIDENT VERIFICATION & COMMITTEE ACCESS --------------------
+
+  List<UserModel> get societyResidents =>
+      isCommittee ? _backend.getResidentsForSociety(_actorId) : const [];
+
+  int get pendingResidentsCount =>
+      isCommittee ? _backend.getPendingResidentsCount(_actorId) : 0;
+
+  List<UserModel> get societyCommitteeMembers =>
+      isCommittee ? _backend.getCommitteeMembersForSociety(_actorId) : const [];
+
+  UserModel reviewResidentRegistration({
+    required String userId,
+    required bool approve,
+  }) {
+    final updated = _backend.reviewResident(
+      actorUserId: _actorId,
+      targetUserId: userId,
+      approve: approve,
+    );
+    notifyListeners();
+    return updated;
+  }
+
+  UserModel addCommitteeMember({
+    required String name,
+    required String email,
+    required String phone,
+    required String designation,
+    String? flatNumber,
+    String? wing,
+    required String password,
+    bool canVerifyResidents = true,
+    bool canManageCommittee = false,
+  }) {
+    final member = _backend.addCommitteeMember(
+      actorUserId: _actorId,
+      name: name,
+      email: email,
+      phone: phone,
+      designation: designation,
+      flatNumber: flatNumber,
+      wing: wing,
+      password: password,
+      canVerifyResidents: canVerifyResidents,
+      canManageCommittee: canManageCommittee,
+    );
+    notifyListeners();
+    return member;
+  }
+
+  UserModel promoteResidentToCommittee({
+    required String residentId,
+    required String designation,
+    bool canVerifyResidents = true,
+    bool canManageCommittee = false,
+  }) {
+    final promoted = _backend.promoteResidentToCommittee(
+      actorUserId: _actorId,
+      residentId: residentId,
+      designation: designation,
+      canVerifyResidents: canVerifyResidents,
+      canManageCommittee: canManageCommittee,
+    );
+    notifyListeners();
+    return promoted;
+  }
+
+  UserModel updateCommitteePermissions({
+    required String memberId,
+    required bool canVerifyResidents,
+    required bool canManageCommittee,
+  }) {
+    final updated = _backend.updateCommitteePermissions(
+      actorUserId: _actorId,
+      memberId: memberId,
+      canVerifyResidents: canVerifyResidents,
+      canManageCommittee: canManageCommittee,
+    );
+    _currentUser = _backend.refreshUser(_actorId);
+    notifyListeners();
+    return updated;
   }
 
   // -------------------- ANNOUNCEMENTS --------------------
@@ -207,29 +321,24 @@ class SocietyState extends ChangeNotifier {
     required String audience,
     bool isPinned = false,
   }) {
-    final item = AnnouncementModel(
-      id: 'ann_${DateTime.now().millisecondsSinceEpoch}',
-      title: title.trim(),
-      message: message.trim(),
+    _backend.addAnnouncement(
+      _actorId,
+      title: title,
+      message: message,
       category: category,
-      authorName: _currentUser?.name ?? 'Committee Member',
-      createdAt: DateTime.now(),
-      isPinned: isPinned,
       audience: audience,
+      isPinned: isPinned,
     );
-    _announcements = [item, ..._announcements];
     notifyListeners();
   }
 
   void updateAnnouncement(AnnouncementModel updated) {
-    _announcements = _announcements
-        .map((a) => a.id == updated.id ? updated : a)
-        .toList();
+    _backend.updateAnnouncement(_actorId, updated);
     notifyListeners();
   }
 
   void deleteAnnouncement(String id) {
-    _announcements = _announcements.where((a) => a.id != id).toList();
+    _backend.deleteAnnouncement(_actorId, id);
     notifyListeners();
   }
 
@@ -243,67 +352,32 @@ class SocietyState extends ChangeNotifier {
     required String fileName,
     required List<String> tags,
   }) {
-    final doc = SocietyDocumentModel(
-      id: 'doc_${DateTime.now().millisecondsSinceEpoch}',
-      title: title.trim(),
+    _backend.addDocument(
+      _actorId,
+      title: title,
       type: type,
-      summary: summary.trim(),
-      content: content.trim(),
-      fileName: fileName.trim().isEmpty ? 'document.pdf' : fileName.trim(),
-      fileSize: '1.2 MB',
-      uploadedBy: _currentUser?.name ?? 'Committee Member',
-      uploadedAt: DateTime.now(),
+      summary: summary,
+      content: content,
+      fileName: fileName,
       tags: tags,
     );
-    _documents = [doc, ..._documents];
     notifyListeners();
   }
 
   void deleteDocument(String id) {
-    _documents = _documents.where((d) => d.id != id).toList();
+    _backend.deleteDocument(_actorId, id);
     notifyListeners();
   }
 
   // -------------------- ACCOUNTS & MAINTENANCE DUES --------------------
 
   void payMaintenanceDue(String dueId) {
-    _maintenanceDues = _maintenanceDues.map((d) {
-      if (d.id != dueId) return d;
-      return d.copyWith(
-        isPaid: true,
-        paidOn: DateTime.now(),
-        receiptNo: 'RCPT-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
-      );
-    }).toList();
-
-    final paidDue = _maintenanceDues.firstWhere((d) => d.id == dueId);
-    _transactions = [
-      AccountTransactionModel(
-        id: 'tx_${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Maintenance Paid - ${paidDue.flatNumber}',
-        description: '${paidDue.billingMonth} by ${paidDue.residentName}',
-        category: 'Maintenance',
-        amount: paidDue.amount,
-        type: TransactionType.income,
-        date: DateTime.now(),
-        referenceNo: paidDue.receiptNo,
-      ),
-      ..._transactions,
-    ];
+    _backend.payMaintenanceDue(_actorId, dueId);
     notifyListeners();
   }
 
   void toggleDueStatus(String dueId) {
-    _maintenanceDues = _maintenanceDues.map((d) {
-      if (d.id != dueId) return d;
-      return d.copyWith(
-        isPaid: !d.isPaid,
-        paidOn: !d.isPaid ? DateTime.now() : null,
-        receiptNo: !d.isPaid
-            ? 'RCPT-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}'
-            : null,
-      );
-    }).toList();
+    _backend.toggleDueStatus(_actorId, dueId);
     notifyListeners();
   }
 
@@ -314,17 +388,14 @@ class SocietyState extends ChangeNotifier {
     required double amount,
     required TransactionType type,
   }) {
-    final tx = AccountTransactionModel(
-      id: 'tx_${DateTime.now().millisecondsSinceEpoch}',
-      title: title.trim(),
-      description: description.trim(),
+    _backend.addTransaction(
+      _actorId,
+      title: title,
+      description: description,
       category: category,
       amount: amount,
       type: type,
-      date: DateTime.now(),
-      referenceNo: 'REF-${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}',
     );
-    _transactions = [tx, ..._transactions];
     notifyListeners();
   }
 
@@ -336,21 +407,13 @@ class SocietyState extends ChangeNotifier {
     required ComplaintCategory category,
     required ComplaintPriority priority,
   }) {
-    final nextNum = 1043 + _complaints.length;
-    final now = DateTime.now();
-    final complaint = ComplaintModel(
-      id: 'CMP-$nextNum',
-      title: title.trim(),
-      description: description.trim(),
+    _backend.addComplaint(
+      _actorId,
+      title: title,
+      description: description,
       category: category,
       priority: priority,
-      status: ComplaintStatus.pending,
-      flatNumber: _currentUser?.flatNumber ?? 'A-402',
-      residentName: _currentUser?.name ?? 'Resident',
-      createdAt: now,
-      updatedAt: now,
     );
-    _complaints = [complaint, ..._complaints];
     notifyListeners();
   }
 
@@ -362,17 +425,15 @@ class SocietyState extends ChangeNotifier {
     String? assignedTo,
     String? committeeRemark,
   }) {
-    _complaints = _complaints.map((c) {
-      if (c.id != id) return c;
-      return c.copyWith(
-        status: status ?? c.status,
-        priority: priority ?? c.priority,
-        category: category ?? c.category,
-        assignedTo: assignedTo ?? c.assignedTo,
-        committeeRemark: committeeRemark ?? c.committeeRemark,
-        updatedAt: DateTime.now(),
-      );
-    }).toList();
+    _backend.updateComplaint(
+      _actorId,
+      id: id,
+      status: status,
+      priority: priority,
+      category: category,
+      assignedTo: assignedTo,
+      committeeRemark: committeeRemark,
+    );
     notifyListeners();
   }
 
@@ -386,19 +447,15 @@ class SocietyState extends ChangeNotifier {
     String? vehicleNumber,
     String? vehicleModel,
   }) {
-    _parkingSlots = _parkingSlots.map((slot) {
-      if (slot.id != slotId) return slot;
-      if (status != ParkingStatus.occupied) {
-        return slot.copyWith(status: status, clearAllocation: true);
-      }
-      return slot.copyWith(
-        status: ParkingStatus.occupied,
-        allocatedFlat: flatNumber?.trim().toUpperCase(),
-        ownerName: ownerName?.trim(),
-        vehicleNumber: vehicleNumber?.trim().toUpperCase(),
-        vehicleModel: vehicleModel?.trim(),
-      );
-    }).toList();
+    _backend.allocateParkingSlot(
+      _actorId,
+      slotId: slotId,
+      status: status,
+      flatNumber: flatNumber,
+      ownerName: ownerName,
+      vehicleNumber: vehicleNumber,
+      vehicleModel: vehicleModel,
+    );
     notifyListeners();
   }
 
@@ -407,14 +464,12 @@ class SocietyState extends ChangeNotifier {
     required String level,
     required VehicleType vehicleType,
   }) {
-    final slot = ParkingSlotModel(
-      id: 'pk_${DateTime.now().millisecondsSinceEpoch}',
-      slotCode: slotCode.trim().toUpperCase(),
-      level: level.trim(),
+    _backend.addParkingSlot(
+      _actorId,
+      slotCode: slotCode,
+      level: level,
       vehicleType: vehicleType,
-      status: ParkingStatus.vacant,
     );
-    _parkingSlots = [..._parkingSlots, slot];
     notifyListeners();
   }
 
@@ -431,43 +486,33 @@ class SocietyState extends ChangeNotifier {
     required String furnishing,
     required String description,
   }) {
-    final listing = PropertyListingModel(
-      id: 'prop_${DateTime.now().millisecondsSinceEpoch}',
-      flatNumber: flatNumber.trim().toUpperCase(),
-      wing: wing.trim(),
-      title: title.trim(),
+    _backend.addPropertyListing(
+      _actorId,
+      flatNumber: flatNumber,
+      wing: wing,
+      title: title,
       type: type,
       bhk: bhk,
       areaSqFt: areaSqFt,
-      priceDisplay: priceDisplay.trim(),
+      priceDisplay: priceDisplay,
       furnishing: furnishing,
-      ownerName: _currentUser?.name ?? 'Society Member',
-      contactPhone: _currentUser?.phone ?? '+91 98200 00000',
-      description: description.trim(),
-      isApproved: isCommittee,
-      isAvailable: true,
-      postedAt: DateTime.now(),
+      description: description,
     );
-    _propertyListings = [listing, ..._propertyListings];
     notifyListeners();
   }
 
   void togglePropertyApproval(String id) {
-    _propertyListings = _propertyListings
-        .map((p) => p.id == id ? p.copyWith(isApproved: !p.isApproved) : p)
-        .toList();
+    _backend.togglePropertyApproval(_actorId, id);
     notifyListeners();
   }
 
   void togglePropertyAvailability(String id) {
-    _propertyListings = _propertyListings
-        .map((p) => p.id == id ? p.copyWith(isAvailable: !p.isAvailable) : p)
-        .toList();
+    _backend.togglePropertyAvailability(_actorId, id);
     notifyListeners();
   }
 
   void deletePropertyListing(String id) {
-    _propertyListings = _propertyListings.where((p) => p.id != id).toList();
+    _backend.deletePropertyListing(_actorId, id);
     notifyListeners();
   }
 
@@ -480,30 +525,24 @@ class SocietyState extends ChangeNotifier {
     required String gateOrZone,
     required String phone,
   }) {
-    final member = StaffMemberModel(
-      id: 'stf_${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
+    _backend.addStaffMember(
+      _actorId,
+      name: name,
       role: role,
-      shift: shift.trim(),
-      gateOrZone: gateOrZone.trim(),
-      phone: phone.trim(),
-      isOnDuty: true,
-      employeeCode: 'STF-${100 + _staff.length}',
-      joinedDate: DateTime.now(),
+      shift: shift,
+      gateOrZone: gateOrZone,
+      phone: phone,
     );
-    _staff = [member, ..._staff];
     notifyListeners();
   }
 
   void toggleStaffDuty(String id) {
-    _staff = _staff
-        .map((s) => s.id == id ? s.copyWith(isOnDuty: !s.isOnDuty) : s)
-        .toList();
+    _backend.toggleStaffDuty(_actorId, id);
     notifyListeners();
   }
 
   void removeStaffMember(String id) {
-    _staff = _staff.where((s) => s.id != id).toList();
+    _backend.removeStaffMember(_actorId, id);
     notifyListeners();
   }
 
@@ -517,90 +556,47 @@ class SocietyState extends ChangeNotifier {
     required String idProofType,
     List<String>? flats,
   }) {
-    final worker = DomesticWorkerModel(
-      id: 'dw_${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
+    _backend.registerDomesticWorker(
+      _actorId,
+      name: name,
       serviceType: serviceType,
-      phone: phone.trim(),
-      assignedFlats: flats ?? [_currentUser?.flatNumber ?? 'A-402'],
-      passId: 'PASS-DW-${140 + _domesticWorkers.length}',
-      shiftTiming: shiftTiming.trim(),
-      isVerified: isCommittee,
-      isInsidePremises: false,
+      phone: phone,
+      shiftTiming: shiftTiming,
       idProofType: idProofType,
-      logs: const [],
+      flats: flats,
     );
-    _domesticWorkers = [worker, ..._domesticWorkers];
     notifyListeners();
   }
 
   void toggleWorkerVerification(String id) {
-    _domesticWorkers = _domesticWorkers
-        .map((w) => w.id == id ? w.copyWith(isVerified: !w.isVerified) : w)
-        .toList();
+    _backend.toggleWorkerVerification(_actorId, id);
     notifyListeners();
   }
 
   void toggleWorkerCheckInOut(String id) {
-    _domesticWorkers = _domesticWorkers.map((w) {
-      if (w.id != id) return w;
-      final entering = !w.isInsidePremises;
-      final newLog = WorkerAttendanceLog(
-        timestampLabel: 'Just now',
-        gate: 'Main Gate',
-        isEntry: entering,
-      );
-      return w.copyWith(
-        isInsidePremises: entering,
-        logs: [newLog, ...w.logs],
-      );
-    }).toList();
+    _backend.toggleWorkerCheckInOut(_actorId, id);
     notifyListeners();
   }
 
   void removeDomesticWorker(String id) {
-    _domesticWorkers = _domesticWorkers.where((w) => w.id != id).toList();
+    _backend.removeDomesticWorker(_actorId, id);
     notifyListeners();
   }
 
   // -------------------- AI ASSISTANT CHAT --------------------
 
   void sendAiChatMessage(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
-
-    final userMsg = ChatMessageModel(
-      id: 'msg_${DateTime.now().millisecondsSinceEpoch}_u',
-      text: trimmed,
-      isUser: true,
-      timestamp: DateTime.now(),
-    );
-
-    final reply = AiService.generateAssistantReply(
-      trimmed,
+    _backend.sendAiChatMessage(
+      _actorId,
+      text,
       language: _selectedLanguage,
-      residentName: _currentUser?.name.split(' ').first ?? 'Resident',
-      flatNumber: _currentUser?.flatNumber ?? 'A-402',
       pendingMaintenanceTotal: currentResidentPendingAmount,
-      openComplaintsCount: openComplaintsCount,
-      complaints: _complaints,
     );
-
-    final botMsg = ChatMessageModel(
-      id: 'msg_${DateTime.now().millisecondsSinceEpoch}_b',
-      text: reply.text,
-      isUser: false,
-      timestamp: DateTime.now(),
-      suggestedActionLabel: reply.suggestedActionLabel,
-      suggestedRouteKey: reply.suggestedRouteKey,
-    );
-
-    _chatMessages = [..._chatMessages, userMsg, botMsg];
     notifyListeners();
   }
 
   void clearAiChat() {
-    _chatMessages = DummyData.initialAiChat();
+    _backend.clearAiChat(_actorId);
     notifyListeners();
   }
 
@@ -610,7 +606,7 @@ class SocietyState extends ChangeNotifier {
     final map = <ComplaintCategory, int>{
       for (final c in ComplaintCategory.values) c: 0,
     };
-    for (final c in _complaints) {
+    for (final c in complaints) {
       map[c.category] = (map[c.category] ?? 0) + 1;
     }
     return map;
@@ -620,7 +616,7 @@ class SocietyState extends ChangeNotifier {
     final map = <ComplaintPriority, int>{
       for (final p in ComplaintPriority.values) p: 0,
     };
-    for (final c in _complaints) {
+    for (final c in complaints) {
       map[c.priority] = (map[c.priority] ?? 0) + 1;
     }
     return map;

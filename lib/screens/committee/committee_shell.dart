@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../services/state_scope.dart';
+import '../../widgets/common_widgets.dart';
+import '../auth/login_screen.dart';
 import '../resident/ai_document_search_screen.dart';
 import '../shared/emergency_contacts_screen.dart';
 import '../shared/profile_screen.dart';
@@ -22,6 +24,39 @@ class _CommitteeShellState extends State<CommitteeShell> {
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
     final s = state.strings;
+    if (!state.isCommittee) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Access Denied')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const EmptyStateView(
+                  icon: Icons.admin_panel_settings_outlined,
+                  title: 'Committee Authorization Required',
+                  subtitle:
+                      'Only authorized committee members can access this dashboard.',
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    state.logout();
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (r) => false,
+                    );
+                  },
+                  child: const Text('Back to Sign In'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final titles = [
       s.tr('title_committee_overview'),
       s.tr('title_complaint_triage'),

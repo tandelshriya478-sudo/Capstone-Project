@@ -5,8 +5,6 @@ import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
 import '../auth/language_selection_screen.dart';
 import '../auth/welcome_screen.dart';
-import '../committee/committee_shell.dart';
-import '../resident/resident_shell.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -16,6 +14,7 @@ class ProfileScreen extends StatelessWidget {
     final state = StateScope.of(context);
     final s = state.strings;
     final user = state.currentUser;
+    final society = state.currentSociety;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -83,12 +82,30 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              _infoRow(context, Icons.apartment_rounded, s.tr('society'),
-                  s.tr('society_name')),
-              _infoRow(context, Icons.badge_outlined, s.tr('registration_no'),
-                  AppConstants.societyRegNo),
-              _infoRow(context,
-                  Icons.phone_outlined, s.tr('phone'), user?.phone ?? '-'),
+              _infoRow(
+                context,
+                Icons.apartment_rounded,
+                s.tr('society'),
+                society?.name ?? s.tr('society_name'),
+              ),
+              _infoRow(
+                context,
+                Icons.badge_outlined,
+                'Society ID',
+                society?.id ?? AppConstants.defaultSocietyId,
+              ),
+              _infoRow(
+                context,
+                Icons.phone_outlined,
+                s.tr('phone'),
+                user?.phone ?? '-',
+              ),
+              _infoRow(
+                context,
+                Icons.verified_outlined,
+                'Status',
+                user?.approvalStatus.label ?? '-',
+              ),
               if (user?.designation != null)
                 _infoRow(context, Icons.verified_user_outlined, s.tr('designation'),
                     user!.designation!),
@@ -204,73 +221,6 @@ class ProfileScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         AppCard(
-          color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
-          borderColor: AppTheme.skyLight.withValues(alpha: 0.4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.swap_horiz_rounded,
-                      color: AppTheme.accentColor(context)),
-                  const SizedBox(width: 8),
-                  Text(
-                    s.tr('demo_role_switcher'),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.headingColor(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                s.tr('role_switcher_sub'),
-                style: TextStyle(
-                    fontSize: 12.5, color: AppTheme.textSecondaryColor(context)),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: state.isCommittee
-                          ? () {
-                              state.switchRolePreview(UserRole.resident);
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(
-                                    builder: (_) => const ResidentShell()),
-                                (r) => false,
-                              );
-                            }
-                          : null,
-                      child: Text(s.tr('resident_view')),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: !state.isCommittee
-                          ? () {
-                              state.switchRolePreview(UserRole.committee);
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(
-                                    builder: (_) => const CommitteeShell()),
-                                (r) => false,
-                              );
-                            }
-                          : null,
-                      child: Text(s.tr('committee_view')),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -279,19 +229,23 @@ class ProfileScreen extends StatelessWidget {
                   Icon(Icons.integration_instructions_outlined,
                       color: AppTheme.accentColor(context)),
                   const SizedBox(width: 8),
-                  Text(
-                    s.tr('arch_ready_title'),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.headingColor(context),
+                  Expanded(
+                    child: Text(
+                      s.tr('arch_ready_title'),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.headingColor(context),
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                s.tr('arch_ready_body'),
+                '• Role-based authentication & society-isolated data access\n'
+                '• Firebase Auth, Firestore, Storage & FCM hooks\n'
+                '• Python, Scikit-learn & NLTK AI endpoints',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: AppTheme.textSecondaryColor(context),

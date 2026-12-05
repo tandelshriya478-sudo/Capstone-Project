@@ -8,31 +8,61 @@ import '../models/domestic_worker_model.dart';
 import '../models/emergency_contact_model.dart';
 import '../models/parking_model.dart';
 import '../models/property_listing_model.dart';
+import '../models/society_model.dart';
 import '../models/staff_model.dart';
 import '../models/user_model.dart';
 
 class DummyData {
   DummyData._();
 
+  static final SocietyModel demoSociety = SocietyModel(
+    id: AppConstants.defaultSocietyId,
+    name: AppConstants.societyName,
+    address: AppConstants.societyAddress,
+    buildingCount: 3,
+    wings: const ['Wing A', 'Wing B', 'Wing C'],
+    createdByUserId: 'usr_com_01',
+    createdAt: DateTime(2021, 1, 15),
+  );
+
   static const UserModel demoResident = UserModel(
     id: 'usr_res_01',
+    societyId: AppConstants.defaultSocietyId,
     name: 'Aarav Sharma',
     email: 'aarav.sharma@azureheights.in',
     phone: '+91 98204 51234',
     flatNumber: 'A-402',
     wing: 'Wing A',
     role: UserRole.resident,
+    approvalStatus: ApprovalStatus.approved,
   );
 
   static const UserModel demoCommittee = UserModel(
     id: 'usr_com_01',
+    societyId: AppConstants.defaultSocietyId,
     name: 'Priya Deshmukh',
     email: 'priya.committee@azureheights.in',
     phone: '+91 98201 77410',
     flatNumber: 'B-901',
     wing: 'Wing B',
     role: UserRole.committee,
+    approvalStatus: ApprovalStatus.approved,
     designation: 'Secretary',
+    isSocietyAdmin: true,
+    canVerifyResidents: true,
+    canManageCommittee: true,
+  );
+
+  static const UserModel demoPendingResident = UserModel(
+    id: 'usr_res_pending_01',
+    societyId: AppConstants.defaultSocietyId,
+    name: 'Karan Malhotra',
+    email: 'karan.malhotra@azureheights.in',
+    phone: '+91 98205 11223',
+    flatNumber: 'C-604',
+    wing: 'Wing C',
+    role: UserRole.resident,
+    approvalStatus: ApprovalStatus.pending,
   );
 
   static const int totalFlats = 160;

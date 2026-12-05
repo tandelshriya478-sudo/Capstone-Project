@@ -12,6 +12,7 @@ class AppConstants {
 
   static const String appName = 'SocietyAI';
   static const String appTagline = 'Smart Co-operative Society Management';
+  static const String defaultSocietyId = 'AHCHS001';
   static const String societyName = 'Azure Heights Co-op Housing Society';
   static const String societyAddress = 'Sector 18, Kharghar, Navi Mumbai - 410210';
   static const String societyRegNo = 'MH/NM/HSG/2021/48291';
@@ -47,6 +48,15 @@ enum UserRole {
 
   final String label;
   const UserRole(this.label);
+}
+
+enum ApprovalStatus {
+  pending('Pending Approval'),
+  approved('Approved'),
+  rejected('Rejected');
+
+  final String label;
+  const ApprovalStatus(this.label);
 }
 
 enum DocumentType {

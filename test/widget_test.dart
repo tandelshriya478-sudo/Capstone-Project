@@ -7,8 +7,11 @@ import 'package:society_management_app/core/localization/translations_en_hi_mr.d
 import 'package:society_management_app/main.dart';
 import 'package:society_management_app/screens/auth/language_selection_screen.dart';
 import 'package:society_management_app/screens/auth/login_screen.dart';
+import 'package:society_management_app/screens/auth/pending_approval_screen.dart';
+import 'package:society_management_app/screens/auth/register_screen.dart';
 import 'package:society_management_app/screens/auth/welcome_screen.dart';
 import 'package:society_management_app/services/ai_service.dart';
+import 'package:society_management_app/services/society_backend.dart';
 import 'package:society_management_app/services/society_state.dart';
 import 'package:society_management_app/services/state_scope.dart';
 
@@ -26,7 +29,8 @@ void main() {
     }
   });
 
-  testWidgets('Splash -> Welcome -> Login -> Language Selection (Hindi) -> Localized Resident App',
+  testWidgets(
+      'Splash -> Welcome -> Common Login -> Language Selection (Hindi) -> Localized Resident App',
       (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
@@ -45,17 +49,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Sign In as Resident'));
-    await tester.tap(find.text('Sign In as Resident'));
+    // Tap sign in without credentials to verify form validation
+    final signInBtn = find.widgetWithText(ElevatedButton, 'Sign In');
+    await tester.ensureVisible(signInBtn);
+    await tester.tap(signInBtn);
     await tester.pump();
-    expect(find.text('Email address is required'), findsOneWidget);
+    expect(find.text('Email or mobile number is required'), findsOneWidget);
 
+    // Demo Resident quick autofill and common login
     await tester.ensureVisible(find.text('Demo Resident'));
     await tester.tap(find.text('Demo Resident'));
     await tester.pump();
 
-    await tester.ensureVisible(find.text('Sign In as Resident'));
-    await tester.tap(find.text('Sign In as Resident'));
+    await tester.ensureVisible(signInBtn);
+    await tester.tap(signInBtn);
     await tester.pumpAndSettle();
 
     expect(find.byType(LanguageSelectionScreen), findsOneWidget);
@@ -88,7 +95,8 @@ void main() {
     expect(find.text('एआई सोसाइटी सहायक'), findsOneWidget);
   });
 
-  testWidgets('Committee login -> Language Selection -> Analytics & Operations tabs',
+  testWidgets(
+      'Common Login redirects Committee -> Language Selection -> Analytics & Operations tabs',
       (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
@@ -107,8 +115,9 @@ void main() {
     await tester.ensureVisible(find.text('Demo Committee'));
     await tester.tap(find.text('Demo Committee'));
     await tester.pump();
-    await tester.ensureVisible(find.text('Sign In as Committee Member'));
-    await tester.tap(find.text('Sign In as Committee Member'));
+    final signInBtn = find.widgetWithText(ElevatedButton, 'Sign In');
+    await tester.ensureVisible(signInBtn);
+    await tester.tap(signInBtn);
     await tester.pumpAndSettle();
 
     expect(find.byType(LanguageSelectionScreen), findsOneWidget);
@@ -124,11 +133,245 @@ void main() {
 
     await tester.tap(find.text('Operations'));
     await tester.pumpAndSettle();
+    expect(find.text('Residents & Committee Access'), findsOneWidget);
     expect(find.text('Manage Announcements'), findsOneWidget);
+  });
+
+  testWidgets('Pending resident is blocked from Resident Dashboard on login',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = SocietyState();
+    state.registerResident(
+      name: 'Riya Patel',
+      email: 'riya.patel@example.com',
+      phone: '9820999888',
+      societyId: AppConstants.defaultSocietyId,
+      wing: 'Wing A',
+      flatNumber: 'A-105',
+      password: 'Password@123',
+    );
+
+    await tester.pumpWidget(
+      StateScope(
+        state: state,
+        child: const MaterialApp(
+          home: LoginScreen(),
+        ),
+      ),
+    );
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      '9820999888',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Password@123',
+    );
+    final signInBtn = find.widgetWithText(ElevatedButton, 'Sign In');
+    await tester.ensureVisible(signInBtn);
+    await tester.tap(signInBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PendingApprovalScreen), findsOneWidget);
+    expect(find.text('Pending Committee Approval'), findsOneWidget);
+    expect(state.isAuthenticated, isFalse);
+  });
+
+  testWidgets(
+      'Resident registration requires Society ID code before showing building fields',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = SocietyState();
+    await tester.pumpWidget(
+      StateScope(
+        state: state,
+        child: const MaterialApp(
+          home: RegisterScreen(),
+        ),
+      ),
+    );
+
+    // Step 1: only Society ID code entry is shown; building/flat fields are hidden
+    expect(find.text('Enter Society Code'), findsOneWidget);
+    expect(find.text('Flat Number *'), findsNothing);
+    expect(find.text('Building / Wing'), findsNothing);
+
+    await tester.enterText(find.byType(TextFormField).first, 'AHCHS001');
+    await tester.tap(find.text('Verify & Continue'));
+    await tester.pumpAndSettle();
+
+    // Step 2: matched society + building/flat fields are shown
+    expect(find.text(AppConstants.societyName), findsOneWidget);
+    expect(find.text('Flat Number *'), findsOneWidget);
+    expect(find.text('Building / Wing'), findsOneWidget);
+  });
+
+  test('Society registration, ID generation, RBAC, and multi-society isolation',
+      () {
+    final state = SocietyState();
+
+    // 1. Register a new society -> generates GVCHS001 & initial committee admin
+    final created = state.registerSociety(
+      societyName: 'Green Valley Co-op Housing Society',
+      address: 'Pune - 411001',
+      buildingCount: 2,
+      adminName: 'Suresh Kulkarni',
+      adminEmail: 'admin@greenvalley.in',
+      adminPhone: '9811100001',
+      password: 'Admin@123',
+    );
+    expect(created.society.id, 'GVCHS001');
+    expect(created.society.wings, ['Wing A', 'Wing B']);
+    expect(created.admin.role, UserRole.committee);
+    expect(created.admin.isSocietyAdmin, isTrue);
+    expect(created.admin.canVerifyResidents, isTrue);
+    expect(created.admin.canManageCommittee, isTrue);
+
+    // Duplicate initials increment sequence -> GVCHS002
+    final second = state.registerSociety(
+      societyName: 'Green Valley Co-op Housing Society',
+      adminName: 'Meera Joshi',
+      adminEmail: 'admin2@greenvalley.in',
+      adminPhone: '9811100002',
+      password: 'Admin@123',
+    );
+    expect(second.society.id, 'GVCHS002');
+
+    // 2. Register resident in GVCHS001 -> defaults to Pending Approval & Resident role
+    expect(
+      () => state.registerResident(
+        name: 'Bad Society',
+        email: 'bad@example.com',
+        phone: '9800000000',
+        societyId: 'UNKNOWN999',
+        flatNumber: 'A-101',
+        password: 'Password@1',
+      ),
+      throwsA(isA<SocietyAuthException>()),
+    );
+
+    final reg = state.registerResident(
+      name: 'Nikhil Rao',
+      email: 'nikhil@greenvalley.in',
+      phone: '9811100010',
+      societyId: 'GVCHS001',
+      wing: 'Wing A',
+      flatNumber: 'A-201',
+      password: 'User@123',
+    );
+    expect(reg.user.role, UserRole.resident);
+    expect(reg.user.approvalStatus, ApprovalStatus.pending);
+    expect(reg.user.societyId, 'GVCHS001');
+
+    // Pending resident cannot access dashboard or society data
+    final pendingLogin = state.loginWithCredentials(
+      identifier: '9811100010',
+      password: 'User@123',
+    );
+    expect(pendingLogin.status, AuthStatus.pendingApproval);
+    expect(state.announcements, isEmpty);
+
+    // 3. Cross-society isolation: AHCHS001 committee CANNOT approve GVCHS001 resident
+    final ahLogin = state.loginWithCredentials(
+      identifier: 'priya.committee@azureheights.in',
+      password: 'Society@123',
+    );
+    expect(ahLogin.isAuthenticated, isTrue);
+    expect(
+      () => state.reviewResidentRegistration(
+        userId: reg.user.id,
+        approve: true,
+      ),
+      throwsA(isA<SocietyAccessException>()),
+    );
+
+    // 4. GVCHS001 admin logs in, sees isolated data (0 Azure Heights items), approves Nikhil
+    final gvLogin = state.loginWithCredentials(
+      identifier: 'admin@greenvalley.in',
+      password: 'Admin@123',
+    );
+    expect(gvLogin.isAuthenticated, isTrue);
+    expect(state.announcements, isEmpty);
+    expect(state.complaints, isEmpty);
+
+    state.addAnnouncement(
+      title: 'GVCHS Welcome Notice',
+      message: 'Welcome to Green Valley Society!',
+      category: 'General',
+      audience: 'All Residents',
+    );
+    expect(state.announcements.length, 1);
+
+    state.reviewResidentRegistration(userId: reg.user.id, approve: true);
+
+    // Authorized admin adds another committee member without manage-committee rights
+    final treasurer = state.addCommitteeMember(
+      name: 'Anita Shah',
+      email: 'treasurer@greenvalley.in',
+      phone: '9811100020',
+      designation: 'Treasurer',
+      password: 'Treas@123',
+      canVerifyResidents: true,
+      canManageCommittee: false,
+    );
+    expect(treasurer.societyId, 'GVCHS001');
+    expect(treasurer.role, UserRole.committee);
+
+    // Approved resident logs in via mobile number -> sees GVCHS001 announcement only
+    final approvedLogin = state.loginWithCredentials(
+      identifier: '9811100010',
+      password: 'User@123',
+    );
+    expect(approvedLogin.isAuthenticated, isTrue);
+    expect(state.isApprovedResident, isTrue);
+    expect(state.announcements.length, 1);
+    expect(state.announcements.first.title, 'GVCHS Welcome Notice');
+
+    // Resident cannot perform committee-only backend operations
+    expect(
+      () => state.addAnnouncement(
+        title: 'Unauthorized',
+        message: 'Should fail',
+        category: 'General',
+        audience: 'All',
+      ),
+      throwsA(isA<SocietyAccessException>()),
+    );
+    expect(
+      () => state.addCommitteeMember(
+        name: 'Hack',
+        email: 'hack@greenvalley.in',
+        phone: '9811100099',
+        designation: 'Admin',
+        password: 'Hack@123',
+      ),
+      throwsA(isA<SocietyAccessException>()),
+    );
+
+    // Azure Heights resident does NOT see GVCHS001 announcement
+    state.loginWithCredentials(
+      identifier: 'aarav.sharma@azureheights.in',
+      password: 'Society@123',
+    );
+    expect(
+      state.announcements.any((a) => a.title == 'GVCHS Welcome Notice'),
+      isFalse,
+    );
   });
 
   test('AiService predicts complaint metadata and searches documents', () {
     final state = SocietyState();
+    state.loginWithCredentials(
+      identifier: 'aarav.sharma@azureheights.in',
+      password: 'Society@123',
+    );
     final pred = AiService.predictComplaintMetadata(
       'Urgent water pipe leakage',
       'Heavy water seepage near main shaft',
@@ -158,8 +401,9 @@ void main() {
     await tester.ensureVisible(find.text('Demo Resident'));
     await tester.tap(find.text('Demo Resident'));
     await tester.pump();
-    await tester.ensureVisible(find.text('Sign In as Resident'));
-    await tester.tap(find.text('Sign In as Resident'));
+    final signInBtn = find.widgetWithText(ElevatedButton, 'Sign In');
+    await tester.ensureVisible(signInBtn);
+    await tester.tap(signInBtn);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Continue in English'));

@@ -3,11 +3,14 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/dummy_data.dart';
+import '../../services/society_backend.dart';
 import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
 import 'forgot_password_screen.dart';
 import 'language_selection_screen.dart';
+import 'pending_approval_screen.dart';
 import 'register_screen.dart';
+import 'society_register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,23 +21,23 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  UserRole _selectedRole = UserRole.resident;
   bool _obscurePassword = true;
+  String? _authError;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _identifierController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   void _fillDemoCredentials(UserRole role) {
     setState(() {
-      _selectedRole = role;
-      _emailController.text = role == UserRole.resident
+      _authError = null;
+      _identifierController.text = role == UserRole.resident
           ? DummyData.demoResident.email
           : DummyData.demoCommittee.email;
       _passwordController.text = 'Society@123';
@@ -42,17 +45,38 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _submitLogin() {
+    setState(() => _authError = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final state = StateScope.read(context);
-    state.login(
-      email: _emailController.text,
-      role: _selectedRole,
+    final outcome = state.loginWithCredentials(
+      identifier: _identifierController.text,
+      password: _passwordController.text,
     );
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LanguageSelectionScreen()),
-    );
+    switch (outcome.status) {
+      case AuthStatus.authenticated:
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const LanguageSelectionScreen()),
+        );
+        break;
+      case AuthStatus.pendingApproval:
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PendingApprovalScreen(
+              user: outcome.user!,
+              society: outcome.society!,
+            ),
+          ),
+        );
+        break;
+      case AuthStatus.rejected:
+      case AuthStatus.invalidCredentials:
+        setState(() {
+          _authError = outcome.message ?? 'Invalid credentials.';
+        });
+        break;
+    }
   }
 
   @override
@@ -79,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  s.tr('login_subtitle'),
+                  'Sign in with your registered email or mobile number. You will be redirected to your assigned society portal.',
                   style: TextStyle(
                     fontSize: 13.5,
                     color: AppTheme.textSecondaryColor(context),
@@ -89,87 +113,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 AppCard(
                   padding: const EdgeInsets.all(16),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        s.tr('login_as'),
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.headingColor(context),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: UserRole.values.map((role) {
-                          final selected = _selectedRole == role;
-                          return Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                right: role == UserRole.resident ? 6 : 0,
-                                left: role == UserRole.committee ? 6 : 0,
-                              ),
-                              child: InkWell(
-                                onTap: () => setState(() => _selectedRole = role),
-                                borderRadius: BorderRadius.circular(12),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                    horizontal: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? AppTheme.navyPrimary
-                                        : AppTheme.elevatedColor(context),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: selected
-                                          ? (AppTheme.isDark(context)
-                                              ? AppTheme.skySecondary
-                                              : AppTheme.navyPrimary)
-                                          : AppTheme.borderColor(context),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Icon(
-                                        role == UserRole.resident
-                                            ? Icons.home_rounded
-                                            : Icons.admin_panel_settings_rounded,
-                                        color: selected
-                                            ? AppTheme.skyLight
-                                            : AppTheme.textSecondaryColor(context),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        s.roleLabel(role),
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: selected
-                                              ? Colors.white
-                                              : AppTheme.textPrimaryColor(context),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 18),
                       TextFormField(
-                        controller: _emailController,
+                        controller: _identifierController,
                         keyboardType: TextInputType.emailAddress,
-                        validator: (v) => Validators.email(v, s),
-                        decoration: InputDecoration(
-                          labelText: s.tr('email_address'),
-                          hintText: 'e.g. aarav.sharma@azureheights.in',
-                          prefixIcon: const Icon(Icons.email_outlined),
+                        validator: (v) => Validators.emailOrPhone(v, s),
+                        decoration: const InputDecoration(
+                          labelText: 'Email or Mobile Number',
+                          hintText: 'e.g. aarav.sharma@azureheights.in or 9820451234',
+                          prefixIcon: Icon(Icons.person_outline_rounded),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -183,7 +136,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           prefixIcon: const Icon(Icons.lock_outline_rounded),
                           suffixIcon: IconButton(
                             onPressed: () {
-                              setState(() => _obscurePassword = !_obscurePassword);
+                              setState(
+                                  () => _obscurePassword = !_obscurePassword);
                             },
                             icon: Icon(
                               _obscurePassword
@@ -193,6 +147,38 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
+                      if (_authError != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.isDark(context)
+                                ? AppTheme.darkDangerSoft
+                                : AppTheme.dangerSoft,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                color: AppTheme.danger,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _authError!,
+                                  style: const TextStyle(
+                                    color: AppTheme.danger,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton(
@@ -215,7 +201,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 6),
                       ElevatedButton(
                         onPressed: _submitLogin,
-                        child: Text('${s.tr('sign_in_as')} ${s.roleLabel(_selectedRole)}'),
+                        child: Text(s.tr('sign_in')),
                       ),
                     ],
                   ),
@@ -274,12 +260,15 @@ class _LoginScreenState extends State<LoginScreen> {
                     Text(
                       '${s.tr('no_account')} ',
                       style: TextStyle(
-                          color: AppTheme.textSecondaryColor(context)),
+                        color: AppTheme.textSecondaryColor(context),
+                      ),
                     ),
                     TextButton(
                       onPressed: () {
                         Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const RegisterScreen(),
+                          ),
                         );
                       },
                       child: Text(
@@ -291,6 +280,24 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ],
+                ),
+                Center(
+                  child: TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(
+                          builder: (_) => const SocietyRegisterScreen(),
+                        ),
+                      );
+                    },
+                    child: Text(
+                      'Register a New Society',
+                      style: TextStyle(
+                        color: AppTheme.headingColor(context),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),

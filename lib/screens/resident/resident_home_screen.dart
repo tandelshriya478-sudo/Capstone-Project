@@ -62,7 +62,7 @@ class ResidentHomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '$myFlat • ${s.tr('society_name')}',
+                          '$myFlat • ${state.currentSociety?.name ?? s.tr('society_name')}',
                           style: const TextStyle(
                             color: AppTheme.skyLight,
                             fontSize: 12.5,

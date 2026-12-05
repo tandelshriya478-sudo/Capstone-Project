@@ -11,6 +11,7 @@ import '../shared/domestic_workers_screen.dart';
 import '../shared/parking_screen.dart';
 import '../shared/properties_screen.dart';
 import '../shared/staff_screen.dart';
+import 'member_management_screen.dart';
 
 class CommitteeHomeScreen extends StatelessWidget {
   final ValueChanged<int> onSwitchTab;
@@ -23,6 +24,7 @@ class CommitteeHomeScreen extends StatelessWidget {
     final s = state.strings;
     final user = state.currentUser;
 
+    final pendingResidents = state.pendingResidentsCount;
     final pendingWorkers =
         state.domesticWorkers.where((w) => !w.isVerified).length;
     final pendingListings =
@@ -68,7 +70,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${user?.designation ?? s.tr('committee_member')} • ${s.tr('society_name')}',
+                          '${user?.designation ?? s.tr('committee_member')} • ${state.currentSociety?.name ?? s.tr('society_name')} (${state.currentSociety?.id ?? AppConstants.defaultSocietyId})',
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 12,
@@ -160,11 +162,17 @@ class CommitteeHomeScreen extends StatelessWidget {
             Expanded(
               child: StatCard(
                 title: s.tr('pending_approvals'),
-                value: '${pendingWorkers + pendingListings}',
-                subtitle: '$pendingWorkers ${s.tr('dom_workers')} • $pendingListings ${s.tr('properties')}',
+                value: '${pendingResidents + pendingWorkers + pendingListings}',
+                subtitle:
+                    '$pendingResidents residents • $pendingWorkers ${s.tr('dom_workers')} • $pendingListings ${s.tr('properties')}',
                 icon: Icons.pending_actions_rounded,
                 accentColor: AppTheme.warning,
-                onTap: () => onSwitchTab(2),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const MemberManagementScreen(),
+                  ),
+                ),
               ),
             ),
           ],
@@ -180,6 +188,17 @@ class CommitteeHomeScreen extends StatelessWidget {
           spacing: 10,
           runSpacing: 10,
           children: [
+            _actionTile(
+              context,
+              Icons.how_to_reg_rounded,
+              'Residents',
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MemberManagementScreen(),
+                ),
+              ),
+            ),
             _actionTile(
               context,
               Icons.campaign_rounded,

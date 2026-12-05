@@ -2,60 +2,89 @@ import '../../core/constants/app_constants.dart';
 
 class UserModel {
   final String id;
+  final String societyId;
   final String name;
   final String email;
   final String phone;
   final String flatNumber;
   final String wing;
   final UserRole role;
+  final ApprovalStatus approvalStatus;
   final String? designation;
+  final bool isSocietyAdmin;
+  final bool canVerifyResidents;
+  final bool canManageCommittee;
 
   const UserModel({
     required this.id,
+    this.societyId = AppConstants.defaultSocietyId,
     required this.name,
     required this.email,
     required this.phone,
     required this.flatNumber,
     required this.wing,
     required this.role,
+    this.approvalStatus = ApprovalStatus.approved,
     this.designation,
+    this.isSocietyAdmin = false,
+    this.canVerifyResidents = false,
+    this.canManageCommittee = false,
   });
+
+  bool get isApproved => approvalStatus == ApprovalStatus.approved;
 
   UserModel copyWith({
     String? id,
+    String? societyId,
     String? name,
     String? email,
     String? phone,
     String? flatNumber,
     String? wing,
     UserRole? role,
+    ApprovalStatus? approvalStatus,
     String? designation,
+    bool? isSocietyAdmin,
+    bool? canVerifyResidents,
+    bool? canManageCommittee,
   }) {
     return UserModel(
       id: id ?? this.id,
+      societyId: societyId ?? this.societyId,
       name: name ?? this.name,
       email: email ?? this.email,
       phone: phone ?? this.phone,
       flatNumber: flatNumber ?? this.flatNumber,
       wing: wing ?? this.wing,
       role: role ?? this.role,
+      approvalStatus: approvalStatus ?? this.approvalStatus,
       designation: designation ?? this.designation,
+      isSocietyAdmin: isSocietyAdmin ?? this.isSocietyAdmin,
+      canVerifyResidents: canVerifyResidents ?? this.canVerifyResidents,
+      canManageCommittee: canManageCommittee ?? this.canManageCommittee,
     );
   }
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'societyId': societyId,
         'name': name,
         'email': email,
         'phone': phone,
         'flatNumber': flatNumber,
         'wing': wing,
         'role': role.name,
+        'approvalStatus': approvalStatus.name,
         'designation': designation,
+        'isSocietyAdmin': isSocietyAdmin,
+        'canVerifyResidents': canVerifyResidents,
+        'canManageCommittee': canManageCommittee,
       };
 
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
         id: json['id'] as String,
+        societyId:
+            (json['societyId'] as String?) ?? AppConstants.defaultSocietyId,
         name: json['name'] as String,
         email: json['email'] as String,
         phone: json['phone'] as String,
@@ -65,6 +94,13 @@ class UserModel {
           (r) => r.name == json['role'],
           orElse: () => UserRole.resident,
         ),
+        approvalStatus: ApprovalStatus.values.firstWhere(
+          (s) => s.name == json['approvalStatus'],
+          orElse: () => ApprovalStatus.approved,
+        ),
         designation: json['designation'] as String?,
+        isSocietyAdmin: (json['isSocietyAdmin'] as bool?) ?? false,
+        canVerifyResidents: (json['canVerifyResidents'] as bool?) ?? false,
+        canManageCommittee: (json['canManageCommittee'] as bool?) ?? false,
       );
 }

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../services/state_scope.dart';
+import '../../widgets/common_widgets.dart';
+import '../auth/login_screen.dart';
 import '../shared/emergency_contacts_screen.dart';
 import '../shared/profile_screen.dart';
 import 'ai_assistant_screen.dart';
@@ -22,6 +24,39 @@ class _ResidentShellState extends State<ResidentShell> {
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
     final s = state.strings;
+    if (!state.isApprovedResident) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Access Restricted')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const EmptyStateView(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Resident Access Restricted',
+                  subtitle:
+                      'Your account must be approved by your society committee before accessing the resident dashboard.',
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    state.logout();
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (r) => false,
+                    );
+                  },
+                  child: const Text('Back to Sign In'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final titles = [
       s.tr('app_name'),
       s.tr('title_complaints_tracking'),
