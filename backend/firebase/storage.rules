@@ -1,0 +1,69 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function requester() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isApprovedInSociety(societyId) {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && requester().approvalStatus == 'approved'
+        && requester().societyId == societyId;
+    }
+
+    function isCommitteeInSociety(societyId) {
+      return isApprovedInSociety(societyId) && requester().role == 'committee';
+    }
+
+    function isValidImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+    }
+
+    function isValidDocument() {
+      return request.resource.size < 15 * 1024 * 1024
+        && (
+          request.resource.contentType == 'application/pdf'
+          || request.resource.contentType == 'text/plain'
+          || request.resource.contentType.matches('image/(jpeg|jpg|png|webp)')
+          || request.resource.contentType.matches('application/(msword|vnd.openxmlformats-officedocument.*)')
+        );
+    }
+
+    // Society Circulars, AGM Packs, MOM & Event Letters
+    match /society_documents/{societyId}/{allPaths=**} {
+      allow read: if isApprovedInSociety(societyId);
+      allow write: if isCommitteeInSociety(societyId) && isValidDocument();
+    }
+
+    // Meeting Minutes uploaded against a meeting/event
+    match /meeting_minutes/{societyId}/{eventId}/{fileName} {
+      allow read: if isApprovedInSociety(societyId);
+      allow write: if isCommitteeInSociety(societyId) && isValidDocument();
+    }
+
+    // Resident / Committee Complaint Image Attachments
+    match /complaint_attachments/{societyId}/{complaintId}/{fileName} {
+      allow read: if isApprovedInSociety(societyId);
+      allow write: if isApprovedInSociety(societyId) && isValidImage();
+    }
+
+    // Domestic Worker ID Proofs
+    match /worker_id_proofs/{societyId}/{workerId}/{fileName} {
+      allow read: if isCommitteeInSociety(societyId);
+      allow write: if isApprovedInSociety(societyId) && isValidDocument();
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -17,29 +17,54 @@ class AppConstants {
   static const String societyAddress = 'Sector 18, Kharghar, Navi Mumbai - 410210';
   static const String societyRegNo = 'MH/NM/HSG/2021/48291';
 
-  // Future Firebase Firestore collection names
+  // Firebase Firestore collection names
+  static const String colSocieties = 'societies';
   static const String colUsers = 'users';
+  static const String colBuildingsFlats = 'buildings_flats';
   static const String colAnnouncements = 'announcements';
   static const String colDocuments = 'documents';
+  static const String colEventsMeetings = 'events_meetings';
   static const String colTransactions = 'transactions';
   static const String colMaintenanceDues = 'maintenance_dues';
+  static const String colElectricityBills = 'electricity_bills';
   static const String colComplaints = 'complaints';
+  static const String colCommunityMessages = 'community_messages';
+  static const String colNotifications = 'notifications';
   static const String colParkingSlots = 'parking_slots';
   static const String colPropertyListings = 'property_listings';
+  static const String colRentalTenants = 'rental_tenants';
   static const String colStaff = 'society_staff';
   static const String colDomesticWorkers = 'domestic_workers';
   static const String colEmergencyContacts = 'emergency_contacts';
 
-  // Future Firebase Storage buckets / paths
+  // Firebase Storage buckets / paths
   static const String storageDocumentsPath = 'society_documents/';
   static const String storageComplaintsPath = 'complaint_attachments/';
   static const String storageWorkerIdsPath = 'worker_id_proofs/';
+  static const String storageMeetingMinutesPath = 'meeting_minutes/';
 
-  // Future Python / Scikit-learn / NLTK AI API endpoints
-  static const String aiBaseUrlPlaceholder = 'https://api.societyai.local/v1';
-  static const String aiChatbotEndpoint = '/ai/chat';
-  static const String aiDocSearchEndpoint = '/ai/documents/search';
-  static const String aiComplaintClassifierEndpoint = '/ml/complaints/classify';
+  // Python FastAPI / Scikit-learn / NLTK backend configuration
+  static const String apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8000',
+  );
+  static const String aiBaseUrlPlaceholder = apiBaseUrl;
+  static const String apiAuthRegisterSociety = '/api/v1/auth/register-society';
+  static const String apiAuthRegisterResident = '/api/v1/auth/register-resident';
+  static const String apiAuthSessionSync = '/api/v1/auth/session-sync';
+  static const String apiAnnouncements = '/api/v1/announcements';
+  static const String apiComplaints = '/api/v1/complaints';
+  static const String apiBillingMaintenance = '/api/v1/billing/maintenance';
+  static const String apiBillingElectricity = '/api/v1/billing/electricity';
+  static const String apiBillingTransactions = '/api/v1/billing/transactions';
+  static const String apiChatMessages = '/api/v1/chat/messages';
+  static const String apiEvents = '/api/v1/events';
+  static const String apiDocuments = '/api/v1/documents';
+  static const String apiNotifications = '/api/v1/notifications';
+  static const String apiAnalyticsSummary = '/api/v1/analytics/summary';
+  static const String aiChatbotEndpoint = '/api/v1/ai/chat';
+  static const String aiDocSearchEndpoint = '/api/v1/ai/documents/search';
+  static const String aiComplaintClassifierEndpoint = '/api/v1/ml/complaints/classify';
 }
 
 enum UserRole {

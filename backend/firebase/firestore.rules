@@ -1,0 +1,337 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------
+    // Authentication, Approval, RBAC & Multi-Society Isolation Helpers
+    // ------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function requesterPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function requesterExists() {
+      return isSignedIn() && exists(requesterPath());
+    }
+
+    function requester() {
+      return get(requesterPath()).data;
+    }
+
+    function isApprovedUser() {
+      return requesterExists() && requester().approvalStatus == 'approved';
+    }
+
+    function sameSociety(societyId) {
+      return isApprovedUser()
+        && societyId is string
+        && requester().societyId == societyId;
+    }
+
+    function isCommittee(societyId) {
+      return sameSociety(societyId) && requester().role == 'committee';
+    }
+
+    function canVerifyResidents(societyId) {
+      return isCommittee(societyId) && requester().canVerifyResidents == true;
+    }
+
+    function canManageCommittee(societyId) {
+      return isCommittee(societyId) && requester().canManageCommittee == true;
+    }
+
+    function societyIdUnchanged() {
+      return request.resource.data.societyId == resource.data.societyId;
+    }
+
+    // ------------------------------------------------------------------
+    // Societies
+    // Note: Society creation is performed via FastAPI + Firebase Admin SDK
+    // to guarantee atomic unique Society ID generation + initial admin creation.
+    // Signed-in users may fetch a specific society by ID for registration check,
+    // while bulk listing of all societies is denied to prevent enumeration.
+    // ------------------------------------------------------------------
+    match /societies/{societyId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create, delete: if false;
+      allow update: if canManageCommittee(societyId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdByUserId == resource.data.createdByUserId;
+    }
+
+    // ------------------------------------------------------------------
+    // Users (Residents & Committee Members)
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && (
+        request.auth.uid == userId
+        || sameSociety(resource.data.societyId)
+      );
+
+      allow list: if isApprovedUser()
+        && resource.data.societyId == requester().societyId
+        && (isCommittee(resource.data.societyId) || resource.data.id == request.auth.uid);
+
+      // Self-registration is strictly constrained to unprivileged pending resident.
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.id == request.auth.uid
+        && request.resource.data.role == 'resident'
+        && request.resource.data.approvalStatus == 'pending'
+        && request.resource.data.isSocietyAdmin == false
+        && request.resource.data.canVerifyResidents == false
+        && request.resource.data.canManageCommittee == false
+        && exists(/databases/$(database)/documents/societies/$(request.resource.data.societyId));
+
+      allow update: if (
+        // 1. User updating non-privilege profile fields only
+        isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'phone', 'preferredLanguage', 'fcmTokens', 'updatedAt'])
+      ) || (
+        // 2. Authorized committee reviewer approving/rejecting resident in own society
+        canVerifyResidents(resource.data.societyId)
+        && societyIdUnchanged()
+        && resource.data.role == 'resident'
+        && request.resource.data.role == 'resident'
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['approvalStatus', 'reviewedBy', 'reviewedAt', 'updatedAt'])
+        && request.resource.data.approvalStatus in ['approved', 'rejected']
+      ) || (
+        // 3. Committee Admin managing committee permissions/promotion within same society
+        canManageCommittee(resource.data.societyId)
+        && societyIdUnchanged()
+      );
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Buildings & Flats Master Data
+    // ------------------------------------------------------------------
+    match /buildings_flats/{flatId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    // ------------------------------------------------------------------
+    // Announcements & Notices
+    // ------------------------------------------------------------------
+    match /announcements/{announcementId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    // ------------------------------------------------------------------
+    // Complaints & Status Tracking
+    // ------------------------------------------------------------------
+    match /complaints/{complaintId} {
+      allow read: if sameSociety(resource.data.societyId);
+
+      allow create: if sameSociety(request.resource.data.societyId)
+        && request.resource.data.createdByUserId == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      allow update: if (
+        isCommittee(resource.data.societyId) && societyIdUnchanged()
+      ) || (
+        sameSociety(resource.data.societyId)
+        && societyIdUnchanged()
+        && resource.data.createdByUserId == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['title', 'description', 'attachmentUrls', 'updatedAt'])
+      );
+
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    // ------------------------------------------------------------------
+    // Maintenance Dues & Electricity Bills
+    // Payment updates execute via trusted FastAPI backend (Admin SDK)
+    // or authorized committee members so residents cannot self-mark Paid.
+    // ------------------------------------------------------------------
+    match /maintenance_dues/{dueId} {
+      allow read: if isCommittee(resource.data.societyId)
+        || (sameSociety(resource.data.societyId)
+            && resource.data.flatNumber == requester().flatNumber);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    match /electricity_bills/{billId} {
+      allow read: if isCommittee(resource.data.societyId)
+        || (sameSociety(resource.data.societyId)
+            && resource.data.flatNumber == requester().flatNumber);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    match /transactions/{txId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    // ------------------------------------------------------------------
+    // Community Chat Rooms & Messages (Society-Isolated Real-time Chat)
+    // ------------------------------------------------------------------
+    match /community_chats/{roomId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+
+      match /messages/{messageId} {
+        allow read: if sameSociety(get(/databases/$(database)/documents/community_chats/$(roomId)).data.societyId);
+        allow create: if sameSociety(request.resource.data.societyId)
+          && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if isCommittee(resource.data.societyId)
+          || (sameSociety(resource.data.societyId) && resource.data.senderId == request.auth.uid);
+      }
+    }
+
+    match /community_messages/{messageId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if sameSociety(request.resource.data.societyId)
+        && request.resource.data.senderId == request.auth.uid;
+      allow update, delete: if isCommittee(resource.data.societyId)
+        || (sameSociety(resource.data.societyId) && resource.data.senderId == request.auth.uid);
+    }
+
+    // ------------------------------------------------------------------
+    // Events, Meetings, Meeting Minutes & Documents
+    // ------------------------------------------------------------------
+    match /events_meetings/{eventId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    match /documents/{docId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    // ------------------------------------------------------------------
+    // Notifications
+    // ------------------------------------------------------------------
+    match /notifications/{notifId} {
+      allow read: if sameSociety(resource.data.societyId) && (
+        resource.data.targetUserId == null
+        || resource.data.targetUserId == request.auth.uid
+      );
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if (
+        sameSociety(resource.data.societyId)
+        && societyIdUnchanged()
+        && resource.data.targetUserId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead', 'readAt'])
+      ) || (
+        isCommittee(resource.data.societyId) && societyIdUnchanged()
+      );
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    // ------------------------------------------------------------------
+    // Society Services: Domestic Workers, Parking, Rentals/Tenants, Staff, Emergency
+    // ------------------------------------------------------------------
+    match /domestic_workers/{workerId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if sameSociety(request.resource.data.societyId) && (
+        isCommittee(request.resource.data.societyId)
+        || request.resource.data.isVerified == false
+      );
+      allow update: if (
+        isCommittee(resource.data.societyId) && societyIdUnchanged()
+      ) || (
+        sameSociety(resource.data.societyId)
+        && societyIdUnchanged()
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['isInsidePremises', 'logs', 'updatedAt'])
+      );
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    match /parking_slots/{slotId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    match /property_listings/{listingId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if sameSociety(request.resource.data.societyId)
+        && request.resource.data.ownerUserId == request.auth.uid;
+      allow update: if (
+        isCommittee(resource.data.societyId) && societyIdUnchanged()
+      ) || (
+        sameSociety(resource.data.societyId)
+        && societyIdUnchanged()
+        && resource.data.ownerUserId == request.auth.uid
+        && request.resource.data.isApproved == resource.data.isApproved
+      );
+      allow delete: if isCommittee(resource.data.societyId)
+        || (sameSociety(resource.data.societyId) && resource.data.ownerUserId == request.auth.uid);
+    }
+
+    match /rental_tenants/{tenantId} {
+      allow read: if isCommittee(resource.data.societyId)
+        || (sameSociety(resource.data.societyId)
+            && (resource.data.ownerUserId == request.auth.uid
+                || resource.data.flatNumber == requester().flatNumber));
+      allow create: if isCommittee(request.resource.data.societyId)
+        || (sameSociety(request.resource.data.societyId)
+            && request.resource.data.ownerUserId == request.auth.uid);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    match /society_staff/{staffId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    match /emergency_contacts/{contactId} {
+      allow read: if sameSociety(resource.data.societyId);
+      allow create: if isCommittee(request.resource.data.societyId);
+      allow update: if isCommittee(resource.data.societyId) && societyIdUnchanged();
+      allow delete: if isCommittee(resource.data.societyId);
+    }
+
+    // AI chat message history per user inside their society
+    match /ai_chat_sessions/{sessionId} {
+      allow read, write: if sameSociety(
+        resource != null ? resource.data.societyId : request.resource.data.societyId
+      ) && (
+        resource != null ? resource.data.userId == request.auth.uid : request.resource.data.userId == request.auth.uid
+      );
+    }
+
+    // Default deny for any undeclared collection or path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -2,6 +2,7 @@ import '../core/constants/app_constants.dart';
 import '../core/localization/app_strings.dart';
 import '../models/complaint_model.dart';
 import '../models/document_model.dart';
+import 'api_client.dart';
 
 class AiDocumentMatch {
   final SocietyDocumentModel document;
@@ -29,9 +30,96 @@ class AiChatReply {
   });
 }
 
-/// Simulated AI/ML Service supporting multi-language assistant responses.
+/// AI/ML & NLP Service: connects to FastAPI Scikit-learn/NLTK endpoints when
+/// an authenticated [ApiClient] is active, with local fallback for offline mode.
 class AiService {
   AiService._();
+
+  static Future<({ComplaintCategory category, ComplaintPriority priority, double confidence})>
+      predictComplaintRemote(
+    ApiClient api,
+    String title,
+    String description,
+  ) async {
+    if (!api.hasToken) {
+      return predictComplaintMetadata(title, description);
+    }
+    try {
+      final data = await api.classifyComplaint(title: title, description: description);
+      final catName = data['predictedCategory']?.toString();
+      final prioName = data['predictedPriority']?.toString();
+      final category = ComplaintCategory.values.firstWhere(
+        (c) => c.name == catName,
+        orElse: () => ComplaintCategory.housekeeping,
+      );
+      final priority = ComplaintPriority.values.firstWhere(
+        (p) => p.name == prioName,
+        orElse: () => ComplaintPriority.medium,
+      );
+      final conf = (data['categoryConfidence'] as num?)?.toDouble() ?? 0.85;
+      return (category: category, priority: priority, confidence: conf);
+    } catch (_) {
+      return predictComplaintMetadata(title, description);
+    }
+  }
+
+  static Future<AiChatReply> sendChatRemote(
+    ApiClient api, {
+    required String message,
+    required AppLanguage language,
+  }) async {
+    final data = await api.sendAiChat(message: message, language: language.name);
+    return AiChatReply(
+      text: data['reply']?.toString() ?? '',
+      suggestedActionLabel: data['suggestedActionLabel']?.toString(),
+      suggestedRouteKey: data['suggestedRouteKey']?.toString(),
+    );
+  }
+
+  static Future<List<AiDocumentMatch>> searchDocumentsRemote(
+    ApiClient api,
+    String query,
+    List<SocietyDocumentModel> localDocs,
+  ) async {
+    if (!api.hasToken) {
+      return searchDocuments(query, localDocs);
+    }
+    try {
+      final rows = await api.searchDocuments(query);
+      return rows.map((row) {
+        final docMap = (row['document'] as Map).cast<String, dynamic>();
+        final docType = DocumentType.values.firstWhere(
+          (t) => t.name == docMap['type']?.toString(),
+          orElse: () => DocumentType.circular,
+        );
+        final doc = SocietyDocumentModel(
+          id: docMap['id']?.toString() ?? '',
+          title: docMap['title']?.toString() ?? '',
+          type: docType,
+          summary: docMap['summary']?.toString() ?? '',
+          content: docMap['content']?.toString() ?? '',
+          fileName: docMap['fileName']?.toString() ?? 'document.pdf',
+          fileSize: docMap['fileSize']?.toString() ?? '1.0 MB',
+          uploadedBy: docMap['uploadedBy']?.toString() ?? 'Committee',
+          uploadedAt: DateTime.tryParse(docMap['uploadedAt']?.toString() ?? '') ??
+              DateTime.now(),
+          tags: (docMap['tags'] as List?)?.map((e) => e.toString()).toList() ??
+              const [],
+        );
+        return AiDocumentMatch(
+          document: doc,
+          relevanceScore: (row['relevanceScore'] as num?)?.toDouble() ?? 0.5,
+          matchedSnippet: row['matchedSnippet']?.toString() ?? doc.summary,
+          matchedKeywords: (row['matchedKeywords'] as List?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+        );
+      }).toList();
+    } catch (_) {
+      return searchDocuments(query, localDocs);
+    }
+  }
 
   static ({ComplaintCategory category, ComplaintPriority priority, double confidence})
       predictComplaintMetadata(String title, String description) {

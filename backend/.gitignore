@@ -1,0 +1,31 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables & secrets (NEVER commit service accounts or keys)
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+*service-account*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+
+# Firebase local emulators & logs
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
+# Trained transient cache (models retrain deterministically or load if saved locally)
+*.joblib
+*.pkl

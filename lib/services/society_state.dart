@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart' show ChangeNotifier, ThemeMode;
 
 import '../core/constants/app_constants.dart';
@@ -14,22 +16,48 @@ import '../models/property_listing_model.dart';
 import '../models/society_model.dart';
 import '../models/staff_model.dart';
 import '../models/user_model.dart';
+import 'ai_service.dart';
+import 'api_client.dart';
+import 'firebase_sync_service.dart';
 import 'society_backend.dart';
 
-/// Central reactive application state wired to [SocietyBackend].
+/// Central reactive application state wired to [SocietyBackend], [ApiClient],
+/// and [FirebaseSyncService].
 ///
 /// Enforces role-based authorization and strict society-level data isolation
-/// across multiple societies.
+/// across multiple societies while preserving full UI compatibility.
 class SocietyState extends ChangeNotifier {
   final SocietyBackend _backend;
+  final ApiClient _apiClient;
+  final FirebaseSyncService _firebaseSync;
   UserModel? _currentUser;
   AppLanguage _selectedLanguage = AppLanguage.english;
   ThemeMode _themeMode = ThemeMode.light;
 
-  SocietyState({SocietyBackend? backend})
-      : _backend = backend ?? SocietyBackend();
+  List<Map<String, dynamic>> _remoteElectricityBills = const [];
+  List<Map<String, dynamic>> _remoteCommunityMessages = const [];
+  List<Map<String, dynamic>> _remoteNotifications = const [];
+  Map<String, dynamic>? _remoteAnalyticsSummary;
+
+  SocietyState({
+    SocietyBackend? backend,
+    ApiClient? apiClient,
+    FirebaseSyncService? firebaseSync,
+  })  : _backend = backend ?? SocietyBackend(),
+        _apiClient = apiClient ?? ApiClient(),
+        _firebaseSync = firebaseSync ?? FirebaseSyncService();
 
   SocietyBackend get backend => _backend;
+  ApiClient get apiClient => _apiClient;
+  FirebaseSyncService get firebaseSync => _firebaseSync;
+
+  List<Map<String, dynamic>> get remoteElectricityBills =>
+      List.unmodifiable(_remoteElectricityBills);
+  List<Map<String, dynamic>> get remoteCommunityMessages =>
+      List.unmodifiable(_remoteCommunityMessages);
+  List<Map<String, dynamic>> get remoteNotifications =>
+      List.unmodifiable(_remoteNotifications);
+  Map<String, dynamic>? get remoteAnalyticsSummary => _remoteAnalyticsSummary;
 
   String? get _actorId => _currentUser?.id;
 
@@ -225,8 +253,85 @@ class SocietyState extends ChangeNotifier {
 
   void logout() {
     _currentUser = null;
+    _apiClient.setIdToken(null);
+    _remoteElectricityBills = const [];
+    _remoteCommunityMessages = const [];
+    _remoteNotifications = const [];
+    _remoteAnalyticsSummary = null;
+    if (_firebaseSync.isAvailable) {
+      unawaited(_firebaseSync.signOut());
+    }
     notifyListeners();
   }
+
+  /// Authenticates against Firebase Authentication and synchronizes user role,
+  /// approval status, and society profile via the FastAPI `/session-sync` API.
+  Future<Map<String, dynamic>> loginWithRemoteBackend({
+    required String email,
+    required String password,
+  }) async {
+    final token = await _firebaseSync.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+    if (token != null) {
+      _apiClient.setIdToken(token);
+    }
+    final syncPayload = await _apiClient.sessionSync();
+    await syncSocietyDataFromBackend();
+    return syncPayload;
+  }
+
+  /// Fetches electricity bills, community chat, notifications, and analytics
+  /// from the authenticated FastAPI backend for the user's society.
+  Future<void> syncSocietyDataFromBackend() async {
+    if (!_apiClient.hasToken) return;
+    final results = await Future.wait([
+      _apiClient.listElectricityBills(),
+      _apiClient.listCommunityMessages(),
+      _apiClient.listNotifications(),
+      _apiClient.getAnalyticsSummary(),
+    ]);
+    _remoteElectricityBills = results[0] as List<Map<String, dynamic>>;
+    _remoteCommunityMessages = results[1] as List<Map<String, dynamic>>;
+    _remoteNotifications = results[2] as List<Map<String, dynamic>>;
+    _remoteAnalyticsSummary = results[3] as Map<String, dynamic>;
+    notifyListeners();
+  }
+
+  Future<Map<String, dynamic>> registerSocietyRemote(
+    Map<String, dynamic> payload,
+  ) =>
+      _apiClient.registerSociety(payload);
+
+  Future<Map<String, dynamic>> registerResidentRemote(
+    Map<String, dynamic> payload,
+  ) =>
+      _apiClient.registerResident(payload);
+
+  Future<Map<String, dynamic>> postCommunityMessageRemote({
+    required String text,
+    String roomId = 'general',
+  }) async {
+    final msg = await _apiClient.postCommunityMessage(text: text, roomId: roomId);
+    _remoteCommunityMessages = [..._remoteCommunityMessages, msg];
+    notifyListeners();
+    return msg;
+  }
+
+  Future<({ComplaintCategory category, ComplaintPriority priority, double confidence})>
+      classifyComplaintRemote(String title, String description) =>
+          AiService.predictComplaintRemote(_apiClient, title, description);
+
+  Future<AiChatReply> sendAiChatRemote(String message) =>
+      AiService.sendChatRemote(
+        _apiClient,
+        message: message,
+        language: _selectedLanguage,
+      );
+
+  Future<List<AiDocumentMatch>> searchDocumentsRemote(String query) =>
+      AiService.searchDocumentsRemote(_apiClient, query, documents);
 
   // -------------------- RESIDENT VERIFICATION & COMMITTEE ACCESS --------------------
 
@@ -329,6 +434,17 @@ class SocietyState extends ChangeNotifier {
       audience: audience,
       isPinned: isPinned,
     );
+    if (_apiClient.hasToken) {
+      unawaited(
+        _apiClient.createAnnouncement({
+          'title': title,
+          'message': message,
+          'category': category,
+          'audience': audience,
+          'isPinned': isPinned,
+        }).catchError((_) => <String, dynamic>{}),
+      );
+    }
     notifyListeners();
   }
 
@@ -414,6 +530,16 @@ class SocietyState extends ChangeNotifier {
       category: category,
       priority: priority,
     );
+    if (_apiClient.hasToken) {
+      unawaited(
+        _apiClient.createComplaint({
+          'title': title,
+          'description': description,
+          'category': category.name,
+          'priority': priority.name,
+        }).catchError((_) => <String, dynamic>{}),
+      );
+    }
     notifyListeners();
   }
 
@@ -620,5 +746,11 @@ class SocietyState extends ChangeNotifier {
       map[c.priority] = (map[c.priority] ?? 0) + 1;
     }
     return map;
+  }
+
+  @override
+  void dispose() {
+    _apiClient.dispose();
+    super.dispose();
   }
 }
