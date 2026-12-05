@@ -12,7 +12,9 @@ class AppConstants {
 
   static const String appName = 'SocietyAI';
   static const String appTagline = 'Smart Co-operative Society Management';
+  static const String authTagline = 'Your Society, Connected.';
   static const String defaultSocietyId = 'AHCHS001';
+  static const String defaultCommitteeInviteCode = 'AZH-CMT-2026';
   static const String societyName = 'Azure Heights Co-op Housing Society';
   static const String societyAddress = 'Sector 18, Kharghar, Navi Mumbai - 410210';
   static const String societyRegNo = 'MH/NM/HSG/2021/48291';
@@ -57,6 +59,24 @@ enum ApprovalStatus {
 
   final String label;
   const ApprovalStatus(this.label);
+}
+
+enum OwnershipStatus {
+  owner('Owner'),
+  tenant('Tenant');
+
+  final String label;
+  const OwnershipStatus(this.label);
+}
+
+enum CommitteePosition {
+  chairman('Chairman'),
+  secretary('Secretary'),
+  treasurer('Treasurer'),
+  member('Committee Member');
+
+  final String label;
+  const CommitteePosition(this.label);
 }
 
 enum DocumentType {

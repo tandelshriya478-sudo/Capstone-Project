@@ -24,7 +24,8 @@ class CommitteeHomeScreen extends StatelessWidget {
     final s = state.strings;
     final user = state.currentUser;
 
-    final pendingResidents = state.pendingResidentsCount;
+    final pendingResidents =
+        state.pendingResidentsCount + state.pendingCommitteeCount;
     final pendingWorkers =
         state.domesticWorkers.where((w) => !w.isVerified).length;
     final pendingListings =

@@ -25,6 +25,8 @@ class SocietyState extends ChangeNotifier {
   UserModel? _currentUser;
   AppLanguage _selectedLanguage = AppLanguage.english;
   ThemeMode _themeMode = ThemeMode.light;
+  bool _rememberMe = false;
+  String? _rememberedIdentifier;
 
   SocietyState({SocietyBackend? backend})
       : _backend = backend ?? SocietyBackend();
@@ -41,6 +43,8 @@ class SocietyState extends ChangeNotifier {
   AppStrings get strings => AppStrings(_selectedLanguage);
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
+  bool get rememberMe => _rememberMe;
+  String? get rememberedIdentifier => _rememberedIdentifier;
 
   void toggleDarkMode() {
     _themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
@@ -152,16 +156,28 @@ class SocietyState extends ChangeNotifier {
   SocietyModel? findSocietyById(String societyId) =>
       _backend.findSocietyById(societyId);
 
+  SocietyModel verifySocietyAndInviteCode({
+    required String societyId,
+    required String inviteCode,
+  }) =>
+      _backend.verifySocietyAndInviteCode(
+        societyId: societyId,
+        inviteCode: inviteCode,
+      );
+
   AuthOutcome loginWithCredentials({
     required String identifier,
     required String password,
+    bool rememberMe = false,
   }) {
     final outcome = _backend.authenticate(
       identifier: identifier,
       password: password,
     );
+    _rememberMe = rememberMe;
     if (outcome.isAuthenticated) {
       _currentUser = outcome.user;
+      _rememberedIdentifier = rememberMe ? identifier.trim() : null;
       notifyListeners();
     } else {
       _currentUser = null;
@@ -206,6 +222,7 @@ class SocietyState extends ChangeNotifier {
     required String societyId,
     String? wing,
     required String flatNumber,
+    OwnershipStatus ownershipStatus = OwnershipStatus.owner,
     required String password,
   }) {
     final result = _backend.registerResident(
@@ -215,9 +232,37 @@ class SocietyState extends ChangeNotifier {
       societyId: societyId,
       wing: wing,
       flatNumber: flatNumber,
+      ownershipStatus: ownershipStatus,
       password: password,
     );
     // Newly registered residents remain Pending Approval and are not signed into the dashboard.
+    _currentUser = null;
+    notifyListeners();
+    return result;
+  }
+
+  ({UserModel user, SocietyModel society}) registerCommitteeApplicant({
+    required String societyId,
+    required String inviteCode,
+    required String name,
+    required String email,
+    required String phone,
+    required String flatNumber,
+    String? wing,
+    required CommitteePosition requestedPosition,
+    required String password,
+  }) {
+    final result = _backend.registerCommitteeApplicant(
+      societyId: societyId,
+      inviteCode: inviteCode,
+      name: name,
+      email: email,
+      phone: phone,
+      flatNumber: flatNumber,
+      wing: wing,
+      requestedPosition: requestedPosition,
+      password: password,
+    );
     _currentUser = null;
     notifyListeners();
     return result;
@@ -238,6 +283,38 @@ class SocietyState extends ChangeNotifier {
 
   List<UserModel> get societyCommitteeMembers =>
       isCommittee ? _backend.getCommitteeMembersForSociety(_actorId) : const [];
+
+  List<UserModel> get societyCommitteeApplicants => isCommittee
+      ? _backend.getCommitteeApplicantsForSociety(_actorId)
+      : const [];
+
+  int get pendingCommitteeCount =>
+      isCommittee ? _backend.getPendingCommitteeCount(_actorId) : 0;
+
+  UserModel reviewCommitteeApplicant({
+    required String userId,
+    required bool approve,
+    String? assignedDesignation,
+    bool canVerifyResidents = true,
+    bool canManageCommittee = false,
+  }) {
+    final updated = _backend.reviewCommitteeApplicant(
+      actorUserId: _actorId,
+      targetUserId: userId,
+      approve: approve,
+      assignedDesignation: assignedDesignation,
+      canVerifyResidents: canVerifyResidents,
+      canManageCommittee: canManageCommittee,
+    );
+    notifyListeners();
+    return updated;
+  }
+
+  String regenerateCommitteeInviteCode() {
+    final code = _backend.regenerateCommitteeInviteCode(_actorId);
+    notifyListeners();
+    return code;
+  }
 
   UserModel reviewResidentRegistration({
     required String userId,
