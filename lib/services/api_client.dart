@@ -8,11 +8,13 @@ class SocietyApiException implements Exception {
   final int statusCode;
   final String message;
   final String? code;
+  final bool hasStructuredBody;
 
   const SocietyApiException({
     required this.statusCode,
     required this.message,
     this.code,
+    this.hasStructuredBody = false,
   });
 
   @override
@@ -56,6 +58,7 @@ class ApiClient {
 
     String message = 'Request failed with status ${response.statusCode}';
     String? code;
+    bool hasStructuredBody = false;
     try {
       final body = jsonDecode(response.body);
       if (body is Map<String, dynamic>) {
@@ -63,8 +66,10 @@ class ApiClient {
         if (detail is Map<String, dynamic>) {
           message = detail['message']?.toString() ?? message;
           code = detail['code']?.toString();
+          hasStructuredBody = true;
         } else if (detail != null) {
           message = detail.toString();
+          hasStructuredBody = true;
         }
       }
     } catch (_) {
@@ -74,6 +79,7 @@ class ApiClient {
       statusCode: response.statusCode,
       message: message,
       code: code,
+      hasStructuredBody: hasStructuredBody,
     );
   }
 
@@ -169,6 +175,33 @@ class ApiClient {
 
   Future<Map<String, dynamic>> registerResident(Map<String, dynamic> payload) =>
       postJson(AppConstants.apiAuthRegisterResident, payload, auth: false);
+
+  Future<Map<String, dynamic>> verifySocietyInvite({
+    required String societyId,
+    required String inviteCode,
+  }) =>
+      postJson(
+        '/api/v1/societies/verify-invite',
+        {
+          'societyId': societyId.trim().toUpperCase(),
+          'inviteCode': inviteCode.trim().toUpperCase(),
+        },
+        auth: false,
+      );
+
+  Future<Map<String, dynamic>> registerCommitteeApplicant(
+          Map<String, dynamic> payload) =>
+      postJson(AppConstants.apiAuthRegisterCommittee, payload, auth: false);
+
+  Future<Map<String, dynamic>> regenerateInviteCode() =>
+      postJson('/api/v1/societies/current/regenerate-invite-code', const {});
+
+  Future<List<Map<String, dynamic>>> listCommitteeApplicants() =>
+      getList('/api/v1/members/committee-applicants');
+
+  Future<Map<String, dynamic>> reviewCommitteeApplicant(
+          String applicantId, Map<String, dynamic> payload) =>
+      postJson('/api/v1/members/committee-applicants/$applicantId/review', payload);
 
   Future<Map<String, dynamic>> loginLocal({
     required String identifier,

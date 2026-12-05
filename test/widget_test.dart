@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:society_management_app/core/constants/app_constants.dart';
 import 'package:society_management_app/core/localization/app_strings.dart';
 import 'package:society_management_app/core/localization/translations_en_hi_mr.dart';
+import 'package:society_management_app/core/theme/app_theme.dart';
 import 'package:society_management_app/main.dart';
+import 'package:society_management_app/screens/auth/auth_status_screen.dart';
+import 'package:society_management_app/screens/auth/committee_register_screen.dart';
 import 'package:society_management_app/screens/auth/language_selection_screen.dart';
 import 'package:society_management_app/screens/auth/login_screen.dart';
-import 'package:society_management_app/screens/auth/pending_approval_screen.dart';
 import 'package:society_management_app/screens/auth/register_screen.dart';
+import 'package:society_management_app/screens/auth/society_register_screen.dart';
 import 'package:society_management_app/screens/auth/welcome_screen.dart';
 import 'package:society_management_app/services/ai_service.dart';
 import 'package:society_management_app/services/society_backend.dart';
@@ -176,13 +179,13 @@ void main() {
     await tester.tap(signInBtn);
     await tester.pumpAndSettle();
 
-    expect(find.byType(PendingApprovalScreen), findsOneWidget);
+    expect(find.byType(AuthStatusScreen), findsOneWidget);
     expect(find.text('Pending Committee Approval'), findsOneWidget);
     expect(state.isAuthenticated, isFalse);
   });
 
   testWidgets(
-      'Resident registration requires Society ID code before showing building fields',
+      '4-Step Resident Registration verifies Society ID, collects details, and submits',
       (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -198,19 +201,193 @@ void main() {
       ),
     );
 
-    // Step 1: only Society ID code entry is shown; building/flat fields are hidden
-    expect(find.text('Enter Society Code'), findsOneWidget);
-    expect(find.text('Flat Number *'), findsNothing);
-    expect(find.text('Building / Wing'), findsNothing);
-
-    await tester.enterText(find.byType(TextFormField).first, 'AHCHS001');
-    await tester.tap(find.text('Verify & Continue'));
+    // Step 1: invalid Society ID opens Invalid Society ID status screen
+    await tester.enterText(find.byType(TextFormField).first, 'INVALID99');
+    await tester.tap(find.text('Verify Society & Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid Society ID'), findsWidgets);
+    await tester.tap(find.text('Try Another Society ID'));
     await tester.pumpAndSettle();
 
-    // Step 2: matched society + building/flat fields are shown
+    // Valid Society ID proceeds to Step 2 (Personal Details)
+    await tester.enterText(find.byType(TextFormField).first, 'AHCHS001');
+    await tester.pump();
     expect(find.text(AppConstants.societyName), findsOneWidget);
-    expect(find.text('Flat Number *'), findsOneWidget);
-    expect(find.text('Building / Wing'), findsOneWidget);
+    await tester.tap(find.text('Verify Society & Continue'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Step 2 of 4: Personal Details'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Ananya Kulkarni');
+    await tester.enterText(
+        find.byType(TextFormField).at(1), 'ananya@example.com');
+    await tester.enterText(find.byType(TextFormField).at(2), '9820111222');
+    await tester.enterText(find.byType(TextFormField).at(3), 'Secret@123');
+    await tester.enterText(find.byType(TextFormField).at(4), 'Secret@123');
+    await tester.ensureVisible(find.text('Next: Flat Details'));
+    await tester.tap(find.text('Next: Flat Details'));
+    await tester.pumpAndSettle();
+
+    // Step 3: Flat Details + Ownership Status
+    expect(find.text('Step 3 of 4: Flat Details'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'B-302');
+    await tester.tap(find.text('Tenant'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Review & Submit'));
+    await tester.tap(find.text('Review & Submit'));
+    await tester.pumpAndSettle();
+
+    // Step 4: Review & Submit
+    expect(find.text('Step 4 of 4: Review & Submit'), findsOneWidget);
+    expect(find.text('Ananya Kulkarni'), findsOneWidget);
+    expect(find.text('Tenant'), findsOneWidget);
+    await tester.ensureVisible(find.text('Submit Registration'));
+    await tester.tap(find.text('Submit Registration'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AuthStatusScreen), findsOneWidget);
+    expect(find.text('Registration Submitted'), findsWidgets);
+    expect(find.text('Pending Approval'), findsWidgets);
+  });
+
+  testWidgets(
+      '4-Step Committee Registration requires valid invite code and admin approval',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = SocietyState();
+    await tester.pumpWidget(
+      StateScope(
+        state: state,
+        child: const MaterialApp(
+          home: CommitteeRegisterScreen(),
+        ),
+      ),
+    );
+
+    // Invalid invitation code shows Invalid Invitation Code status screen
+    await tester.enterText(find.byType(TextFormField).at(0), 'AHCHS001');
+    await tester.enterText(find.byType(TextFormField).at(1), 'WRONG-CODE');
+    await tester.tap(find.text('Verify Invitation & Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid Invitation Code'), findsWidgets);
+    await tester.tap(find.text('Re-enter Invitation Code'));
+    await tester.pumpAndSettle();
+
+    // Valid Society ID + Committee Invitation Code
+    await tester.enterText(
+        find.byType(TextFormField).at(1), AppConstants.defaultCommitteeInviteCode);
+    await tester.tap(find.text('Verify Invitation & Continue'));
+    await tester.pumpAndSettle();
+
+    // Step 2: Personal Details
+    expect(find.text('Step 2 of 4: Personal Details'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Vikram Deshpande');
+    await tester.enterText(
+        find.byType(TextFormField).at(1), 'vikram.treasurer@azureheights.in');
+    await tester.enterText(find.byType(TextFormField).at(2), '9820777666');
+    await tester.enterText(find.byType(TextFormField).at(3), 'C-501');
+    await tester.enterText(find.byType(TextFormField).at(4), 'Treas@123');
+    await tester.enterText(find.byType(TextFormField).at(5), 'Treas@123');
+    await tester.tap(find.text('Next: Committee Position'));
+    await tester.pumpAndSettle();
+
+    // Step 3: Select Committee Position (Treasurer)
+    expect(find.text('Step 3 of 4: Committee Position'), findsOneWidget);
+    await tester.tap(find.text('Treasurer'));
+    await tester.pump();
+    await tester.tap(find.text('Review & Submit'));
+    await tester.pumpAndSettle();
+
+    // Step 4: Submit -> Pending Verification
+    await tester.tap(find.text('Submit Registration'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pending Verification'), findsWidgets);
+
+    // Applicant cannot access Committee Dashboard before admin approval
+    final pendingLogin = state.loginWithCredentials(
+      identifier: 'vikram.treasurer@azureheights.in',
+      password: 'Treas@123',
+    );
+    expect(pendingLogin.status, AuthStatus.pendingApproval);
+    expect(state.isCommittee, isFalse);
+
+    // Authorized admin approves applicant and assigns Treasurer role
+    state.loginWithCredentials(
+      identifier: 'priya.committee@azureheights.in',
+      password: 'Society@123',
+    );
+    final applicants = state.societyCommitteeApplicants;
+    expect(applicants.length, 1);
+    expect(applicants.first.requestedPosition, 'Treasurer');
+    state.reviewCommitteeApplicant(
+      userId: applicants.first.id,
+      approve: true,
+      assignedDesignation: 'Treasurer',
+    );
+
+    // Approved committee member now authenticates into Committee role
+    final approvedLogin = state.loginWithCredentials(
+      identifier: 'vikram.treasurer@azureheights.in',
+      password: 'Treas@123',
+    );
+    expect(approvedLogin.isAuthenticated, isTrue);
+    expect(state.isCommittee, isTrue);
+    expect(state.currentUser?.designation, 'Treasurer');
+  });
+
+  testWidgets('New Society Registration generates Society ID and Invite Code',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = SocietyState();
+    await tester.pumpWidget(
+      StateScope(
+        state: state,
+        child: const MaterialApp(
+          home: SocietyRegisterScreen(),
+        ),
+      ),
+    );
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Green Valley Co-op Housing Society',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Pune 411001');
+    await tester.enterText(find.byType(TextFormField).at(2), '2');
+    await tester.tap(find.text('Next: Administrator Account'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Suresh Kulkarni');
+    await tester.enterText(
+        find.byType(TextFormField).at(1), 'suresh@gvchs.in');
+    await tester.enterText(find.byType(TextFormField).at(2), '9820123456');
+    await tester.enterText(find.byType(TextFormField).at(3), 'Admin@123');
+    await tester.enterText(find.byType(TextFormField).at(4), 'Admin@123');
+    await tester.ensureVisible(find.text('Register Society'));
+    await tester.tap(find.text('Register Society'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('GVCHS001'), findsOneWidget);
+    expect(find.text('Committee Invitation Code (Secure)'), findsOneWidget);
+    expect(find.text('Continue to Committee Dashboard'), findsOneWidget);
+  });
+
+  testWidgets('All 7 AuthStatusScreen states render cleanly in dark mode',
+      (tester) async {
+    for (final statusType in AuthStatusType.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: AuthStatusScreen(type: statusType),
+        ),
+      );
+      expect(find.byType(AuthStatusScreen), findsOneWidget);
+    }
   });
 
   test('Society registration, ID generation, RBAC, and multi-society isolation',

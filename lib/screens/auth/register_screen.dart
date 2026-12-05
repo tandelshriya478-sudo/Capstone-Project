@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/society_model.dart';
 import '../../services/society_backend.dart';
 import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
+import 'auth_status_screen.dart';
+import 'auth_widgets.dart';
 import 'login_screen.dart';
-import 'pending_approval_screen.dart';
-import 'society_register_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -17,21 +18,33 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _codeFormKey = GlobalKey<FormState>();
-  final _detailsFormKey = GlobalKey<FormState>();
+  final _step1Key = GlobalKey<FormState>();
+  final _step2Key = GlobalKey<FormState>();
+  final _step3Key = GlobalKey<FormState>();
 
   final _societyIdCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
-  final _wingCtrl = TextEditingController();
-  final _flatCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
+  final _wingCtrl = TextEditingController();
+  final _flatCtrl = TextEditingController();
 
-  SocietyModel? _matchedSociety;
+  int _currentStep = 0;
+  SocietyModel? _verifiedSociety;
   String? _selectedWing;
+  OwnershipStatus _ownershipStatus = OwnershipStatus.owner;
   bool _obscurePassword = true;
+  bool _obscureConfirm = true;
+  bool _isSubmitting = false;
+
+  static const _stepLabels = [
+    'Society Details',
+    'Personal Details',
+    'Flat Details',
+    'Review & Submit',
+  ];
 
   @override
   void dispose() {
@@ -39,205 +52,270 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
-    _wingCtrl.dispose();
-    _flatCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
+    _wingCtrl.dispose();
+    _flatCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _verifySocietyCode() async {
-    if (!(_codeFormKey.currentState?.validate() ?? false)) return;
-    final matched =
+  Future<void> _verifySocietyStep() async {
+    if (!(_step1Key.currentState?.validate() ?? false)) return;
+    setState(() => _isSubmitting = true);
+
+    final society =
         await StateScope.read(context).findSocietyByIdAsync(_societyIdCtrl.text);
     if (!mounted) return;
-    if (matched == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No registered society found for this Society ID'),
+    setState(() => _isSubmitting = false);
+
+    if (society == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const AuthStatusScreen(
+            type: AuthStatusType.invalidSocietyId,
+          ),
         ),
       );
       return;
     }
 
     setState(() {
-      _matchedSociety = matched;
-      _selectedWing = matched.wings.isNotEmpty ? matched.wings.first : null;
+      _verifiedSociety = society;
+      _selectedWing = society.wings.isNotEmpty ? society.wings.first : null;
+      _currentStep = 1;
     });
   }
 
-  void _changeSocietyCode() {
-    setState(() {
-      _matchedSociety = null;
-      _selectedWing = null;
-    });
+  void _nextFromStep2() {
+    if (!(_step2Key.currentState?.validate() ?? false)) return;
+    setState(() => _currentStep = 2);
   }
 
-  Future<void> _submitRegister() async {
-    if (!(_detailsFormKey.currentState?.validate() ?? false)) return;
-    final society = _matchedSociety;
+  void _nextFromStep3() {
+    if (!(_step3Key.currentState?.validate() ?? false)) return;
+    setState(() => _currentStep = 3);
+  }
+
+  String get _resolvedWing {
+    final society = _verifiedSociety;
+    if (society != null && society.wings.isNotEmpty) {
+      return _selectedWing ?? society.wings.first;
+    }
+    return _wingCtrl.text.trim().isEmpty ? 'N/A' : _wingCtrl.text.trim();
+  }
+
+  Future<void> _submitRegistration() async {
+    final society = _verifiedSociety;
     if (society == null) return;
 
-    final state = StateScope.read(context);
-    final wingValue =
-        society.wings.isNotEmpty ? _selectedWing : _wingCtrl.text.trim();
+    setState(() => _isSubmitting = true);
 
     try {
-      final result = await state.registerResidentAsync(
+      final result = await StateScope.read(context).registerResidentAsync(
         name: _nameCtrl.text,
         email: _emailCtrl.text,
         phone: _phoneCtrl.text,
         societyId: society.id,
-        wing: wingValue,
+        wing: _resolvedWing,
         flatNumber: _flatCtrl.text,
+        ownershipStatus: _ownershipStatus,
         password: _passwordCtrl.text,
       );
       if (!mounted) return;
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
-          builder: (_) => PendingApprovalScreen(
+          builder: (_) => AuthStatusScreen(
+            type: AuthStatusType.registrationSubmitted,
             user: result.user,
             society: result.society,
-            justRegistered: true,
           ),
         ),
         (route) => false,
       );
     } on SocietyAuthException catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      if (e.code == SocietyAuthErrorCode.accountAlreadyExists) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => AuthStatusScreen(
+              type: AuthStatusType.accountAlreadyExists,
+              customMessage: e.message,
+            ),
+          ),
+        );
+      } else if (e.code == SocietyAuthErrorCode.invalidSocietyId) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const AuthStatusScreen(
+              type: AuthStatusType.invalidSocietyId,
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final society = _matchedSociety;
+    final s = StateScope.of(context).strings;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Resident Registration')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: society == null
-              ? _buildCodeStep(context)
-              : _buildDetailsStep(context, society),
+      appBar: AppBar(title: const Text('Join as Resident')),
+      body: AuthResponsiveContainer(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AuthStepProgress(
+              stepLabels: _stepLabels,
+              currentStep: _currentStep,
+            ),
+            const SizedBox(height: 16),
+            if (_currentStep == 0) _buildStep1(context),
+            if (_currentStep == 1) _buildStep2(context, s),
+            if (_currentStep == 2) _buildStep3(context),
+            if (_currentStep == 3) _buildStep4(context),
+            const SizedBox(height: 14),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  '${s.tr('already_registered')} ',
+                  style: TextStyle(color: AppTheme.textSecondaryColor(context)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    );
+                  },
+                  child: Text(
+                    s.tr('sign_in'),
+                    style: const TextStyle(
+                      color: AppTheme.skySecondary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildCodeStep(BuildContext context) {
+  Widget _buildStep1(BuildContext context) {
+    final matchedPreview =
+        StateScope.of(context).findSocietyById(_societyIdCtrl.text);
+
     return Form(
-      key: _codeFormKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Enter Society Code',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.headingColor(context),
+      key: _step1Key,
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Verify Your Society',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.headingColor(context),
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Enter the unique Society ID provided by your society committee to join your building.',
-            style: TextStyle(
-              fontSize: 13.5,
-              color: AppTheme.textSecondaryColor(context),
+            const SizedBox(height: 6),
+            Text(
+              'Enter the Society ID shared by your housing society committee.',
+              style: TextStyle(
+                fontSize: 13,
+                color: AppTheme.textSecondaryColor(context),
+              ),
             ),
-          ),
-          const SizedBox(height: 18),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  controller: _societyIdCtrl,
-                  textCapitalization: TextCapitalization.characters,
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return 'Society ID is required';
-                    }
-                    return null;
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'Society ID *',
-                    hintText: 'e.g. AHCHS001 or GVCHS001',
-                    prefixIcon: Icon(Icons.key_rounded),
-                  ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _societyIdCtrl,
+              textCapitalization: TextCapitalization.characters,
+              onChanged: (_) => setState(() {}),
+              validator: (v) => Validators.requiredField(v, 'Society ID'),
+              decoration: const InputDecoration(
+                labelText: 'Society ID *',
+                hintText: 'e.g. AHCHS001 or GVCHS001',
+                prefixIcon: Icon(Icons.key_rounded),
+              ),
+            ),
+            if (matchedPreview != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.softSuccessColor(context),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: _verifySocietyCode,
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text('Verify & Continue'),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.verified_rounded,
+                      color: AppTheme.success,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            matchedPreview.name,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.headingColor(context),
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          if (matchedPreview.address != null)
+                            Text(
+                              matchedPreview.address!,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textSecondaryColor(context),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
+            ],
+            const SizedBox(height: 18),
+            AuthLoadingButton(
+              isLoading: _isSubmitting,
+              onPressed: _verifySocietyStep,
+              icon: Icons.verified_outlined,
+              label: 'Verify Society & Continue',
             ),
-          ),
-          const SizedBox(height: 16),
-          _authFooterLinks(context),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildDetailsStep(BuildContext context, SocietyModel society) {
-    final s = StateScope.of(context).strings;
-    final wings = society.wings;
-
+  Widget _buildStep2(BuildContext context, dynamic s) {
     return Form(
-      key: _detailsFormKey,
+      key: _step2Key,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppCard(
-            color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
-            borderColor: AppTheme.skyLight.withValues(alpha: 0.6),
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Icon(Icons.apartment_rounded,
-                    color: AppTheme.accentColor(context)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        society.name,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.headingColor(context),
-                        ),
-                      ),
-                      Text(
-                        'Society ID: ${society.id}',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.skySecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: _changeSocietyCode,
-                  child: Text(s.tr('change')),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
+          _verifiedSocietyBanner(context),
+          const SizedBox(height: 12),
           AppCard(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextFormField(
                   controller: _nameCtrl,
@@ -272,6 +350,91 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                TextFormField(
+                  controller: _passwordCtrl,
+                  obscureText: _obscurePassword,
+                  validator: (v) => Validators.password(v, s),
+                  decoration: InputDecoration(
+                    labelText: '${s.tr('password')} *',
+                    prefixIcon: const Icon(Icons.lock_outline_rounded),
+                    suffixIcon: IconButton(
+                      onPressed: () {
+                        setState(() => _obscurePassword = !_obscurePassword);
+                      },
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _confirmCtrl,
+                  obscureText: _obscureConfirm,
+                  validator: (v) {
+                    if (v == null || v.isEmpty) {
+                      return s.tr('confirm_password_required');
+                    }
+                    if (v != _passwordCtrl.text) {
+                      return s.tr('passwords_mismatch');
+                    }
+                    return null;
+                  },
+                  decoration: InputDecoration(
+                    labelText: '${s.tr('confirm_password')} *',
+                    prefixIcon: const Icon(Icons.lock_reset_rounded),
+                    suffixIcon: IconButton(
+                      onPressed: () {
+                        setState(() => _obscureConfirm = !_obscureConfirm);
+                      },
+                      icon: Icon(
+                        _obscureConfirm
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => setState(() => _currentStep = 0),
+                      child: const Text('Back'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _nextFromStep2,
+                        child: const Text('Next: Flat Details'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep3(BuildContext context) {
+    final wings = _verifiedSociety?.wings ?? const [];
+
+    return Form(
+      key: _step3Key,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _verifiedSocietyBanner(context),
+          const SizedBox(height: 12),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 if (wings.isNotEmpty)
                   DropdownButtonFormField<String>(
                     initialValue: _selectedWing,
@@ -302,113 +465,210 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _flatCtrl,
-                  validator: (v) => Validators.requiredField(v, 'Flat Number', s),
+                  validator: (v) => Validators.requiredField(v, 'Flat Number'),
                   decoration: const InputDecoration(
                     labelText: 'Flat Number *',
                     hintText: 'e.g. A-402',
                     prefixIcon: Icon(Icons.door_front_door_outlined),
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _passwordCtrl,
-                  obscureText: _obscurePassword,
-                  validator: (v) => Validators.password(v, s),
-                  decoration: InputDecoration(
-                    labelText: '${s.tr('password')} *',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      onPressed: () {
-                        setState(() => _obscurePassword = !_obscurePassword);
-                      },
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+                const SizedBox(height: 16),
+                Text(
+                  'Ownership Status',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.headingColor(context),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<OwnershipStatus>(
+                  segments: const [
+                    ButtonSegment(
+                      value: OwnershipStatus.owner,
+                      icon: Icon(Icons.home_rounded),
+                      label: Text('Owner'),
+                    ),
+                    ButtonSegment(
+                      value: OwnershipStatus.tenant,
+                      icon: Icon(Icons.badge_outlined),
+                      label: Text('Tenant'),
+                    ),
+                  ],
+                  selected: {_ownershipStatus},
+                  onSelectionChanged: (set) {
+                    setState(() => _ownershipStatus = set.first);
+                  },
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => setState(() => _currentStep = 1),
+                      child: const Text('Back'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _nextFromStep3,
+                        child: const Text('Review & Submit'),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _confirmCtrl,
-                  obscureText: _obscurePassword,
-                  validator: (v) {
-                    if (v == null || v.isEmpty) {
-                      return s.tr('confirm_password_required');
-                    }
-                    if (v != _passwordCtrl.text) {
-                      return s.tr('passwords_mismatch');
-                    }
-                    return null;
-                  },
-                  decoration: InputDecoration(
-                    labelText: '${s.tr('confirm_password')} *',
-                    prefixIcon: const Icon(Icons.lock_reset_rounded),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: _submitRegister,
-                  child: const Text('Submit Resident Registration'),
+                  ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          _authFooterLinks(context),
         ],
       ),
     );
   }
 
-  Widget _authFooterLinks(BuildContext context) {
-    final s = StateScope.of(context).strings;
-    return Column(
-      children: [
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              '${s.tr('already_registered')} ',
-              style: TextStyle(color: AppTheme.textSecondaryColor(context)),
+  Widget _buildStep4(BuildContext context) {
+    final society = _verifiedSociety;
+    if (society == null) return const SizedBox.shrink();
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Review Your Registration',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.headingColor(context),
             ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
-              },
-              child: Text(
-                s.tr('sign_in'),
-                style: const TextStyle(
-                  color: AppTheme.skySecondary,
-                  fontWeight: FontWeight.w700,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Confirm your details before submitting for committee approval.',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.textSecondaryColor(context),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.elevatedColor(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.borderColor(context)),
+            ),
+            child: Column(
+              children: [
+                _reviewRow(context, 'Society', '${society.name} (${society.id})'),
+                _reviewRow(context, 'Full Name', _nameCtrl.text.trim()),
+                _reviewRow(context, 'Email', _emailCtrl.text.trim()),
+                _reviewRow(context, 'Mobile', _phoneCtrl.text.trim()),
+                _reviewRow(context, 'Wing', _resolvedWing),
+                _reviewRow(
+                    context, 'Flat Number', _flatCtrl.text.trim().toUpperCase()),
+                _reviewRow(context, 'Ownership', _ownershipStatus.label),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              OutlinedButton(
+                onPressed:
+                    _isSubmitting ? null : () => setState(() => _currentStep = 2),
+                child: const Text('Back'),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: AuthLoadingButton(
+                  isLoading: _isSubmitting,
+                  onPressed: _submitRegistration,
+                  icon: Icons.send_rounded,
+                  label: 'Submit Registration',
                 ),
               ),
-            ),
-          ],
-        ),
-        Center(
-          child: TextButton(
-            onPressed: () {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (_) => const SocietyRegisterScreen(),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _verifiedSocietyBanner(BuildContext context) {
+    final society = _verifiedSociety;
+    if (society == null) return const SizedBox.shrink();
+
+    return AppCard(
+      color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
+      borderColor: AppTheme.skyLight.withValues(alpha: 0.6),
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Icon(Icons.apartment_rounded, color: AppTheme.accentColor(context)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  society.name,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.headingColor(context),
+                  ),
                 ),
-              );
-            },
+                Text(
+                  'Society ID: ${society.id}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.skySecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() {
+              _currentStep = 0;
+              _verifiedSociety = null;
+            }),
+            child: const Text('Change'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reviewRow(BuildContext context, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 96,
             child: Text(
-              'Registering a new society? Create Society',
+              label,
               style: TextStyle(
-                color: AppTheme.headingColor(context),
+                fontSize: 12.5,
+                color: AppTheme.textSecondaryColor(context),
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
-        ),
-      ],
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                color: AppTheme.headingColor(context),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

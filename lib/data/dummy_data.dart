@@ -21,6 +21,7 @@ class DummyData {
     address: AppConstants.societyAddress,
     buildingCount: 3,
     wings: const ['Wing A', 'Wing B', 'Wing C'],
+    committeeInviteCode: AppConstants.defaultCommitteeInviteCode,
     createdByUserId: 'usr_com_01',
     createdAt: DateTime(2021, 1, 15),
   );
@@ -35,6 +36,7 @@ class DummyData {
     wing: 'Wing A',
     role: UserRole.resident,
     approvalStatus: ApprovalStatus.approved,
+    ownershipStatus: OwnershipStatus.owner,
   );
 
   static const UserModel demoCommittee = UserModel(

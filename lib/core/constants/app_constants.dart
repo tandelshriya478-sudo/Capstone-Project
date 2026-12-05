@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 /// Application-wide constants and future backend integration placeholders.
 ///
 /// NOTE: Frontend-only build using realistic dummy data.
@@ -12,7 +14,9 @@ class AppConstants {
 
   static const String appName = 'SocietyAI';
   static const String appTagline = 'Smart Co-operative Society Management';
+  static const String authTagline = 'Your Society, Connected.';
   static const String defaultSocietyId = 'AHCHS001';
+  static const String defaultCommitteeInviteCode = 'AZH-CMT-2026';
   static const String societyName = 'Azure Heights Co-op Housing Society';
   static const String societyAddress = 'Sector 18, Kharghar, Navi Mumbai - 410210';
   static const String societyRegNo = 'MH/NM/HSG/2021/48291';
@@ -44,13 +48,24 @@ class AppConstants {
   static const String storageMeetingMinutesPath = 'meeting_minutes/';
 
   // Python FastAPI / Scikit-learn / NLTK backend configuration
-  static const String apiBaseUrl = String.fromEnvironment(
+  static const String _configuredApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:8000',
+    defaultValue: '',
   );
-  static const String aiBaseUrlPlaceholder = apiBaseUrl;
+  static String get apiBaseUrl {
+    if (_configuredApiBaseUrl.isNotEmpty) {
+      return _configuredApiBaseUrl;
+    }
+    if (kIsWeb && Uri.base.host.isNotEmpty) {
+      final scheme = Uri.base.scheme == 'https' ? 'https' : 'http';
+      return '$scheme://${Uri.base.host}:8000';
+    }
+    return 'http://127.0.0.1:8000';
+  }
+  static String get aiBaseUrlPlaceholder => apiBaseUrl;
   static const String apiAuthRegisterSociety = '/api/v1/auth/register-society';
   static const String apiAuthRegisterResident = '/api/v1/auth/register-resident';
+  static const String apiAuthRegisterCommittee = '/api/v1/auth/register-committee';
   static const String apiAuthSessionSync = '/api/v1/auth/session-sync';
   static const String apiAnnouncements = '/api/v1/announcements';
   static const String apiComplaints = '/api/v1/complaints';
@@ -82,6 +97,24 @@ enum ApprovalStatus {
 
   final String label;
   const ApprovalStatus(this.label);
+}
+
+enum OwnershipStatus {
+  owner('Owner'),
+  tenant('Tenant');
+
+  final String label;
+  const OwnershipStatus(this.label);
+}
+
+enum CommitteePosition {
+  chairman('Chairman'),
+  secretary('Secretary'),
+  treasurer('Treasurer'),
+  member('Committee Member');
+
+  final String label;
+  const CommitteePosition(this.label);
 }
 
 enum DocumentType {

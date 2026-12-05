@@ -37,6 +37,8 @@ class SocietyState extends ChangeNotifier {
   bool _remoteSessionActive = false;
   AppLanguage _selectedLanguage = AppLanguage.english;
   ThemeMode _themeMode = ThemeMode.light;
+  bool _rememberMe = false;
+  String? _rememberedIdentifier;
 
   List<AnnouncementModel> _remoteAnnouncements = const [];
   List<SocietyDocumentModel> _remoteDocuments = const [];
@@ -50,6 +52,7 @@ class SocietyState extends ChangeNotifier {
   List<EmergencyContactModel> _remoteEmergencyContacts = const [];
   List<UserModel> _remoteResidents = const [];
   List<UserModel> _remoteCommitteeMembers = const [];
+  List<UserModel> _remoteCommitteeApplicants = const [];
   List<ChatMessageModel> _remoteAiChat = DummyData.initialAiChat();
 
   List<Map<String, dynamic>> _remoteElectricityBills = const [];
@@ -90,6 +93,8 @@ class SocietyState extends ChangeNotifier {
   AppStrings get strings => AppStrings(_selectedLanguage);
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
+  bool get rememberMe => _rememberMe;
+  String? get rememberedIdentifier => _rememberedIdentifier;
 
   void toggleDarkMode() {
     _themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
@@ -220,16 +225,28 @@ class SocietyState extends ChangeNotifier {
   SocietyModel? findSocietyById(String societyId) =>
       _backend.findSocietyById(societyId);
 
+  SocietyModel verifySocietyAndInviteCode({
+    required String societyId,
+    required String inviteCode,
+  }) =>
+      _backend.verifySocietyAndInviteCode(
+        societyId: societyId,
+        inviteCode: inviteCode,
+      );
+
   AuthOutcome loginWithCredentials({
     required String identifier,
     required String password,
+    bool rememberMe = false,
   }) {
     final outcome = _backend.authenticate(
       identifier: identifier,
       password: password,
     );
+    _rememberMe = rememberMe;
     if (outcome.isAuthenticated) {
       _currentUser = outcome.user;
+      _rememberedIdentifier = rememberMe ? identifier.trim() : null;
       notifyListeners();
     } else {
       _currentUser = null;
@@ -274,6 +291,7 @@ class SocietyState extends ChangeNotifier {
     required String societyId,
     String? wing,
     required String flatNumber,
+    OwnershipStatus ownershipStatus = OwnershipStatus.owner,
     required String password,
   }) {
     final result = _backend.registerResident(
@@ -283,6 +301,7 @@ class SocietyState extends ChangeNotifier {
       societyId: societyId,
       wing: wing,
       flatNumber: flatNumber,
+      ownershipStatus: ownershipStatus,
       password: password,
     );
     // Newly registered residents remain Pending Approval and are not signed into the dashboard.
@@ -311,10 +330,65 @@ class SocietyState extends ChangeNotifier {
     }
   }
 
+  SocietyAuthException _mapApiAuthError(SocietyApiException e) {
+    if (e.statusCode == 409) {
+      return SocietyAuthException(
+        e.message,
+        code: SocietyAuthErrorCode.accountAlreadyExists,
+      );
+    }
+    if (e.code == 'INVALID_INVITE_CODE') {
+      return SocietyAuthException(
+        e.message,
+        code: SocietyAuthErrorCode.invalidInviteCode,
+      );
+    }
+    if (e.code == 'INVALID_SOCIETY_ID' || e.statusCode == 404) {
+      return SocietyAuthException(
+        e.message,
+        code: SocietyAuthErrorCode.invalidSocietyId,
+      );
+    }
+    return SocietyAuthException(e.message);
+  }
+
+  Future<SocietyModel> verifySocietyAndInviteCodeAsync({
+    required String societyId,
+    required String inviteCode,
+  }) async {
+    try {
+      final raw = await _apiClient.verifySocietyInvite(
+        societyId: societyId,
+        inviteCode: inviteCode,
+      );
+      return RemoteMappers.parseSociety({
+        ...raw,
+        'committeeInviteCode': inviteCode.trim().toUpperCase(),
+        'createdByUserId': '',
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    } on SocietyApiException catch (e) {
+      if (e.hasStructuredBody) {
+        throw _mapApiAuthError(e);
+      }
+      return verifySocietyAndInviteCode(
+        societyId: societyId,
+        inviteCode: inviteCode,
+      );
+    } catch (_) {
+      return verifySocietyAndInviteCode(
+        societyId: societyId,
+        inviteCode: inviteCode,
+      );
+    }
+  }
+
   Future<AuthOutcome> loginWithCredentialsAsync({
     required String identifier,
     required String password,
+    bool rememberMe = false,
   }) async {
+    _rememberMe = rememberMe;
     try {
       final res = await _apiClient.loginLocal(
         identifier: identifier,
@@ -322,7 +396,6 @@ class SocietyState extends ChangeNotifier {
       );
       final status = res['status']?.toString() ?? 'invalidCredentials';
       if (status == 'invalidCredentials') {
-        // Allow local seeded demo accounts (Society@123) when backend is fresh
         final demoAttempt = _backend.authenticate(
           identifier: identifier,
           password: password,
@@ -331,6 +404,9 @@ class SocietyState extends ChangeNotifier {
           _remoteSessionActive = false;
           _currentUser =
               demoAttempt.isAuthenticated ? demoAttempt.user : null;
+          if (demoAttempt.isAuthenticated && rememberMe) {
+            _rememberedIdentifier = identifier.trim();
+          }
           notifyListeners();
           return demoAttempt;
         }
@@ -366,11 +442,18 @@ class SocietyState extends ChangeNotifier {
       _remoteSociety = society;
       _currentUser = user;
       _remoteSessionActive = true;
+      if (rememberMe) {
+        _rememberedIdentifier = identifier.trim();
+      }
       await syncSocietyDataFromBackend();
       notifyListeners();
       return AuthOutcome.authenticated(user, society);
     } catch (_) {
-      return loginWithCredentials(identifier: identifier, password: password);
+      return loginWithCredentials(
+        identifier: identifier,
+        password: password,
+        rememberMe: rememberMe,
+      );
     }
   }
 
@@ -417,7 +500,21 @@ class SocietyState extends ChangeNotifier {
       notifyListeners();
       return (society: society, admin: admin);
     } on SocietyApiException catch (e) {
-      throw SocietyAuthException(e.message);
+      if (e.hasStructuredBody) {
+        throw _mapApiAuthError(e);
+      }
+      return registerSociety(
+        societyName: societyName,
+        address: address,
+        buildingCount: buildingCount,
+        adminName: adminName,
+        adminEmail: adminEmail,
+        adminPhone: adminPhone,
+        designation: designation,
+        flatNumber: flatNumber,
+        wing: wing,
+        password: password,
+      );
     } catch (_) {
       return registerSociety(
         societyName: societyName,
@@ -441,6 +538,7 @@ class SocietyState extends ChangeNotifier {
     required String societyId,
     String? wing,
     required String flatNumber,
+    OwnershipStatus ownershipStatus = OwnershipStatus.owner,
     required String password,
   }) async {
     try {
@@ -449,8 +547,9 @@ class SocietyState extends ChangeNotifier {
         'email': email.trim(),
         'phone': phone.trim(),
         'societyId': societyId.trim().toUpperCase(),
-        if (wing != null && wing.trim().isNotEmpty) 'wing': wing.trim(),
+        'wing': ?wing?.trim().isNotEmpty == true ? wing!.trim() : null,
         'flatNumber': flatNumber.trim(),
+        'ownershipStatus': ownershipStatus.name,
         'password': password,
       });
       final user = RemoteMappers.parseUser(
@@ -465,7 +564,19 @@ class SocietyState extends ChangeNotifier {
       notifyListeners();
       return (user: user, society: society);
     } on SocietyApiException catch (e) {
-      throw SocietyAuthException(e.message);
+      if (e.hasStructuredBody) {
+        throw _mapApiAuthError(e);
+      }
+      return registerResident(
+        name: name,
+        email: email,
+        phone: phone,
+        societyId: societyId,
+        wing: wing,
+        flatNumber: flatNumber,
+        ownershipStatus: ownershipStatus,
+        password: password,
+      );
     } catch (_) {
       return registerResident(
         name: name,
@@ -474,6 +585,99 @@ class SocietyState extends ChangeNotifier {
         societyId: societyId,
         wing: wing,
         flatNumber: flatNumber,
+        ownershipStatus: ownershipStatus,
+        password: password,
+      );
+    }
+  }
+
+  ({UserModel user, SocietyModel society}) registerCommitteeApplicant({
+    required String societyId,
+    required String inviteCode,
+    required String name,
+    required String email,
+    required String phone,
+    required String flatNumber,
+    String? wing,
+    required CommitteePosition requestedPosition,
+    required String password,
+  }) {
+    final result = _backend.registerCommitteeApplicant(
+      societyId: societyId,
+      inviteCode: inviteCode,
+      name: name,
+      email: email,
+      phone: phone,
+      flatNumber: flatNumber,
+      wing: wing,
+      requestedPosition: requestedPosition,
+      password: password,
+    );
+    _currentUser = null;
+    notifyListeners();
+    return result;
+  }
+
+  Future<({UserModel user, SocietyModel society})>
+      registerCommitteeApplicantAsync({
+    required String societyId,
+    required String inviteCode,
+    required String name,
+    required String email,
+    required String phone,
+    required String flatNumber,
+    String? wing,
+    required CommitteePosition requestedPosition,
+    required String password,
+  }) async {
+    try {
+      final res = await _apiClient.registerCommitteeApplicant({
+        'societyId': societyId.trim().toUpperCase(),
+        'inviteCode': inviteCode.trim().toUpperCase(),
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'flatNumber': flatNumber.trim(),
+        'wing': ?wing?.trim().isNotEmpty == true ? wing!.trim() : null,
+        'requestedPosition': requestedPosition.label,
+        'password': password,
+      });
+      final user = RemoteMappers.parseUser(
+          (res['user'] as Map).cast<String, dynamic>());
+      final society = RemoteMappers.parseSociety({
+        ...(res['society'] as Map).cast<String, dynamic>(),
+        'createdByUserId': '',
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+      _remoteSessionActive = false;
+      _currentUser = null;
+      notifyListeners();
+      return (user: user, society: society);
+    } on SocietyApiException catch (e) {
+      if (e.hasStructuredBody) {
+        throw _mapApiAuthError(e);
+      }
+      return registerCommitteeApplicant(
+        societyId: societyId,
+        inviteCode: inviteCode,
+        name: name,
+        email: email,
+        phone: phone,
+        flatNumber: flatNumber,
+        wing: wing,
+        requestedPosition: requestedPosition,
+        password: password,
+      );
+    } catch (_) {
+      return registerCommitteeApplicant(
+        societyId: societyId,
+        inviteCode: inviteCode,
+        name: name,
+        email: email,
+        phone: phone,
+        flatNumber: flatNumber,
+        wing: wing,
+        requestedPosition: requestedPosition,
         password: password,
       );
     }
@@ -496,6 +700,7 @@ class SocietyState extends ChangeNotifier {
     _remoteEmergencyContacts = const [];
     _remoteResidents = const [];
     _remoteCommitteeMembers = const [];
+    _remoteCommitteeApplicants = const [];
     _remoteAiChat = DummyData.initialAiChat();
     _remoteElectricityBills = const [];
     _remoteCommunityMessages = const [];
@@ -545,6 +750,10 @@ class SocietyState extends ChangeNotifier {
       _apiClient.getAnalyticsSummary(),
       if (isCommittee) _apiClient.listResidents() else Future.value(<Map<String, dynamic>>[]),
       if (isCommittee) _apiClient.listCommittee() else Future.value(<Map<String, dynamic>>[]),
+      if (isCommittee)
+        _apiClient.listCommitteeApplicants()
+      else
+        Future.value(<Map<String, dynamic>>[]),
     ];
     final res = await Future.wait(futures);
     _remoteAnnouncements = (res[0] as List<Map<String, dynamic>>)
@@ -586,6 +795,9 @@ class SocietyState extends ChangeNotifier {
           .map(RemoteMappers.parseUser)
           .toList();
       _remoteCommitteeMembers = (res[15] as List<Map<String, dynamic>>)
+          .map(RemoteMappers.parseUser)
+          .toList();
+      _remoteCommitteeApplicants = (res[16] as List<Map<String, dynamic>>)
           .map(RemoteMappers.parseUser)
           .toList();
     }
@@ -648,6 +860,93 @@ class SocietyState extends ChangeNotifier {
           ? _remoteCommitteeMembers
           : _backend.getCommitteeMembersForSociety(_actorId));
 
+  List<UserModel> get societyCommitteeApplicants => !isCommittee
+      ? const []
+      : (_remoteSessionActive
+          ? _remoteCommitteeApplicants
+          : _backend.getCommitteeApplicantsForSociety(_actorId));
+
+  int get pendingCommitteeCount => !isCommittee
+      ? 0
+      : (_remoteSessionActive
+          ? _remoteCommitteeApplicants
+              .where((u) => u.approvalStatus == ApprovalStatus.pending)
+              .length
+          : _backend.getPendingCommitteeCount(_actorId));
+
+  UserModel reviewCommitteeApplicant({
+    required String userId,
+    required bool approve,
+    String? assignedDesignation,
+    bool canVerifyResidents = true,
+    bool canManageCommittee = false,
+  }) {
+    if (_remoteSessionActive) {
+      final idx = _remoteCommitteeApplicants.indexWhere((a) => a.id == userId);
+      final target = idx != -1 ? _remoteCommitteeApplicants[idx] : _currentUser!;
+      final updated = target.copyWith(
+        role: approve ? UserRole.committee : UserRole.resident,
+        approvalStatus:
+            approve ? ApprovalStatus.approved : ApprovalStatus.rejected,
+        designation: approve
+            ? (assignedDesignation ?? target.requestedPosition)
+            : null,
+        clearRequestedPosition: true,
+        canVerifyResidents: approve ? canVerifyResidents : false,
+        canManageCommittee: approve ? canManageCommittee : false,
+        isSocietyAdmin: approve ? canManageCommittee : false,
+      );
+      _remoteCommitteeApplicants =
+          _remoteCommitteeApplicants.where((a) => a.id != userId).toList();
+      if (approve) {
+        _remoteCommitteeMembers = [..._remoteCommitteeMembers, updated];
+      }
+      _runRemote(
+        () => _apiClient.reviewCommitteeApplicant(userId, {
+          'approve': approve,
+          'assignedDesignation': ?assignedDesignation,
+          'canVerifyResidents': canVerifyResidents,
+          'canManageCommittee': canManageCommittee,
+        }),
+      );
+      notifyListeners();
+      return updated;
+    }
+    final updated = _backend.reviewCommitteeApplicant(
+      actorUserId: _actorId,
+      targetUserId: userId,
+      approve: approve,
+      assignedDesignation: assignedDesignation,
+      canVerifyResidents: canVerifyResidents,
+      canManageCommittee: canManageCommittee,
+    );
+    notifyListeners();
+    return updated;
+  }
+
+  String regenerateCommitteeInviteCode() {
+    if (_remoteSessionActive && _remoteSociety != null) {
+      final prefix = _remoteSociety!.id.replaceAll(RegExp(r'[^A-Z0-9]'), '');
+      final p = prefix.length >= 4 ? prefix.substring(0, 4) : prefix;
+      final provisional = '$p-CMT-${DateTime.now().millisecond.toString().padLeft(4, '0')}';
+      _remoteSociety = _remoteSociety!.copyWith(committeeInviteCode: provisional);
+      unawaited(
+        _apiClient.regenerateInviteCode().then((res) {
+          final realCode = res['committeeInviteCode']?.toString();
+          if (realCode != null && realCode.isNotEmpty && _remoteSociety != null) {
+            _remoteSociety = _remoteSociety!.copyWith(committeeInviteCode: realCode);
+            notifyListeners();
+          }
+        }).catchError((_) {}),
+      );
+      notifyListeners();
+      return provisional;
+    }
+    final code = _backend.regenerateCommitteeInviteCode(_actorId);
+    notifyListeners();
+    return code;
+  }
+
   UserModel reviewResidentRegistration({
     required String userId,
     required bool approve,
@@ -690,6 +989,39 @@ class SocietyState extends ChangeNotifier {
     bool canVerifyResidents = true,
     bool canManageCommittee = false,
   }) {
+    if (_remoteSessionActive) {
+      final provisional = UserModel(
+        id: 'tmp_${DateTime.now().millisecondsSinceEpoch}',
+        societyId: _remoteSociety?.id ?? AppConstants.defaultSocietyId,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        phone: phone.trim(),
+        flatNumber: flatNumber?.trim().toUpperCase() ?? 'Committee',
+        wing: wing ?? 'Main',
+        role: UserRole.committee,
+        approvalStatus: ApprovalStatus.approved,
+        designation: designation.trim(),
+        isSocietyAdmin: canManageCommittee,
+        canVerifyResidents: canVerifyResidents,
+        canManageCommittee: canManageCommittee,
+      );
+      _remoteCommitteeMembers = [..._remoteCommitteeMembers, provisional];
+      _runRemote(
+        () => _apiClient.addCommitteeMember({
+          'name': name,
+          'email': email,
+          'phone': phone,
+          'designation': designation,
+          'flatNumber': ?flatNumber,
+          'wing': ?wing,
+          'password': password,
+          'canVerifyResidents': canVerifyResidents,
+          'canManageCommittee': canManageCommittee,
+        }),
+      );
+      notifyListeners();
+      return provisional;
+    }
     final member = _backend.addCommitteeMember(
       actorUserId: _actorId,
       name: name,
@@ -712,6 +1044,28 @@ class SocietyState extends ChangeNotifier {
     bool canVerifyResidents = true,
     bool canManageCommittee = false,
   }) {
+    if (_remoteSessionActive) {
+      final idx = _remoteResidents.indexWhere((r) => r.id == residentId);
+      final target = idx != -1 ? _remoteResidents[idx] : _currentUser!;
+      final promoted = target.copyWith(
+        role: UserRole.committee,
+        designation: designation,
+        isSocietyAdmin: canManageCommittee,
+        canVerifyResidents: canVerifyResidents,
+        canManageCommittee: canManageCommittee,
+      );
+      _remoteResidents = _remoteResidents.where((r) => r.id != residentId).toList();
+      _remoteCommitteeMembers = [..._remoteCommitteeMembers, promoted];
+      _runRemote(
+        () => _apiClient.promoteResident(residentId, {
+          'designation': designation,
+          'canVerifyResidents': canVerifyResidents,
+          'canManageCommittee': canManageCommittee,
+        }),
+      );
+      notifyListeners();
+      return promoted;
+    }
     final promoted = _backend.promoteResidentToCommittee(
       actorUserId: _actorId,
       residentId: residentId,
@@ -728,6 +1082,30 @@ class SocietyState extends ChangeNotifier {
     required bool canVerifyResidents,
     required bool canManageCommittee,
   }) {
+    if (_remoteSessionActive) {
+      final idx = _remoteCommitteeMembers.indexWhere((m) => m.id == memberId);
+      final target = idx != -1 ? _remoteCommitteeMembers[idx] : _currentUser!;
+      final updated = target.copyWith(
+        canVerifyResidents: canVerifyResidents,
+        canManageCommittee: canManageCommittee,
+        isSocietyAdmin: canManageCommittee,
+      );
+      if (idx != -1) {
+        _remoteCommitteeMembers = [
+          ..._remoteCommitteeMembers.take(idx),
+          updated,
+          ..._remoteCommitteeMembers.skip(idx + 1),
+        ];
+      }
+      _runRemote(
+        () => _apiClient.updateCommitteePermissions(memberId, {
+          'canVerifyResidents': canVerifyResidents,
+          'canManageCommittee': canManageCommittee,
+        }),
+      );
+      notifyListeners();
+      return updated;
+    }
     final updated = _backend.updateCommitteePermissions(
       actorUserId: _actorId,
       memberId: memberId,

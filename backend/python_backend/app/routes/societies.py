@@ -10,6 +10,7 @@ from app.models.schemas import (
     ApprovalStatus,
     BuildingFlatCreate,
     BuildingFlatOut,
+    CommitteeApplicantReviewRequest,
     PromoteResidentRequest,
     ResidentReviewRequest,
     SocietyOut,
@@ -17,6 +18,7 @@ from app.models.schemas import (
     UpdateCommitteePermissionsRequest,
     UserOut,
     UserRole,
+    VerifyInviteRequest,
 )
 from app.services.auth_service import AuthAndMemberService
 from app.services.society_service import SocietyOperationsService
@@ -43,6 +45,22 @@ def lookup_society_public(
     if doc is None:
         raise NotFoundError("Society ID not found.")
     return SocietyPublicOut(**doc)
+
+
+@router.post("/societies/verify-invite", response_model=SocietyPublicOut)
+def verify_society_invite(
+    payload: VerifyInviteRequest,
+    service: AuthAndMemberService = Depends(_auth_service),
+) -> SocietyPublicOut:
+    return service.verify_society_invite(payload.societyId, payload.inviteCode)
+
+
+@router.post("/societies/current/regenerate-invite-code")
+def regenerate_invite_code(
+    actor: UserOut = Depends(require_committee(manage_committee=True)),
+    service: AuthAndMemberService = Depends(_auth_service),
+) -> dict:
+    return {"committeeInviteCode": service.regenerate_committee_invite_code(actor)}
 
 
 @router.get("/societies/current", response_model=SocietyOut)
@@ -166,3 +184,21 @@ def update_committee_permissions(
     service: AuthAndMemberService = Depends(_auth_service),
 ) -> UserOut:
     return service.update_committee_permissions(actor, member_id, payload)
+
+
+@router.get("/members/committee-applicants", response_model=List[UserOut])
+def list_committee_applicants(
+    actor: UserOut = Depends(require_committee()),
+    service: AuthAndMemberService = Depends(_auth_service),
+) -> List[UserOut]:
+    return service.list_committee_applicants(actor)
+
+
+@router.post("/members/committee-applicants/{applicant_id}/review", response_model=UserOut)
+def review_committee_applicant(
+    applicant_id: str,
+    payload: CommitteeApplicantReviewRequest,
+    actor: UserOut = Depends(require_committee(manage_committee=True)),
+    service: AuthAndMemberService = Depends(_auth_service),
+) -> UserOut:
+    return service.review_committee_applicant(actor, applicant_id, payload)
