@@ -57,8 +57,16 @@ class AppConstants {
       return _configuredApiBaseUrl;
     }
     if (kIsWeb && Uri.base.host.isNotEmpty) {
+      final host = Uri.base.host;
+      final isLocalOrLan = host == 'localhost' ||
+          host == '127.0.0.1' ||
+          host.startsWith('192.168.') ||
+          host.startsWith('10.');
+      if (!isLocalOrLan && Uri.base.port != 8085) {
+        return Uri.base.origin;
+      }
       final scheme = Uri.base.scheme == 'https' ? 'https' : 'http';
-      return '$scheme://${Uri.base.host}:8000';
+      return '$scheme://$host:8000';
     }
     return 'http://127.0.0.1:8000';
   }

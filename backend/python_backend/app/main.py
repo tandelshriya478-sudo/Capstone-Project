@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.ai_ml.complaint_classifier import ComplaintClassifier
 from app.ai_ml.priority_predictor import PriorityPredictor
@@ -40,14 +43,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="Multi-society SocietyAI backend built with FastAPI, Firebase Admin SDK, Scikit-learn, and NLTK.",
     )
 
+    default_dev_regex = (
+        r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+"
+        r"|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+|[\w-]+\.trycloudflare\.com"
+        r"|[\w-]+\.onrender\.com|[\w-]+\.up\.railway\.app)(:\d+)?$"
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
-        allow_origin_regex=(
-            None
-            if cfg.is_production
-            else r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$"
-        ),
+        allow_origin_regex=cfg.cors_origin_regex
+        or (None if cfg.is_production else default_dev_regex),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -109,6 +114,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "firebaseEnabled": firebase.enabled,
             "persistenceMode": "firestore" if firebase.enabled else "memory",
         }
+
+    # Optional unified web hosting: serve built Flutter web bundle (`build/web`)
+    web_dir = cfg.serve_web_dir
+    if web_dir == "auto":
+        candidate = Path(__file__).resolve().parents[3] / "build" / "web"
+        web_dir = str(candidate) if candidate.is_dir() else None
+    if web_dir and Path(web_dir).is_dir():
+        app.mount("/", StaticFiles(directory=web_dir, html=True), name="flutter_web")
 
     return app
 
