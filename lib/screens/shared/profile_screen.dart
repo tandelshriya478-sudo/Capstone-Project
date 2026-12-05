@@ -76,21 +76,21 @@ class ProfileScreen extends StatelessWidget {
             children: [
               Text(
                 s.tr('member_details'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.navyPrimary,
+                  color: AppTheme.headingColor(context),
                 ),
               ),
               const SizedBox(height: 10),
-              _infoRow(Icons.apartment_rounded, s.tr('society'),
+              _infoRow(context, Icons.apartment_rounded, s.tr('society'),
                   s.tr('society_name')),
-              _infoRow(Icons.badge_outlined, s.tr('registration_no'),
+              _infoRow(context, Icons.badge_outlined, s.tr('registration_no'),
                   AppConstants.societyRegNo),
-              _infoRow(
+              _infoRow(context,
                   Icons.phone_outlined, s.tr('phone'), user?.phone ?? '-'),
               if (user?.designation != null)
-                _infoRow(Icons.verified_user_outlined, s.tr('designation'),
+                _infoRow(context, Icons.verified_user_outlined, s.tr('designation'),
                     user!.designation!),
             ],
           ),
@@ -102,12 +102,12 @@ class ProfileScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppTheme.skySoft,
+                  color: AppTheme.softSkyColor(context),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.translate_rounded,
-                  color: AppTheme.navyPrimary,
+                  color: AppTheme.accentColor(context),
                 ),
               ),
               const SizedBox(width: 12),
@@ -117,19 +117,19 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     Text(
                       s.tr('preferred_language'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryColor(context),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${state.selectedLanguage.nativeName} (${state.selectedLanguage.englishName})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.navyPrimary,
+                        color: AppTheme.headingColor(context),
                       ),
                     ),
                   ],
@@ -156,22 +156,70 @@ class ProfileScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         AppCard(
-          color: AppTheme.skySoft.withValues(alpha: 0.45),
-          borderColor: AppTheme.skyLight.withValues(alpha: 0.5),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.softSkyColor(context),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  state.isDarkMode
+                      ? Icons.dark_mode_rounded
+                      : Icons.light_mode_rounded,
+                  color: AppTheme.accentColor(context),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.tr('dark_mode'),
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.headingColor(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      s.tr('dark_mode_sub'),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.textSecondaryColor(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: state.isDarkMode,
+                onChanged: state.setDarkMode,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        AppCard(
+          color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
+          borderColor: AppTheme.skyLight.withValues(alpha: 0.4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.swap_horiz_rounded,
-                      color: AppTheme.navyPrimary),
+                  Icon(Icons.swap_horiz_rounded,
+                      color: AppTheme.accentColor(context)),
                   const SizedBox(width: 8),
                   Text(
                     s.tr('demo_role_switcher'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(context),
                     ),
                   ),
                 ],
@@ -179,8 +227,8 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 s.tr('role_switcher_sub'),
-                style:
-                    const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+                style: TextStyle(
+                    fontSize: 12.5, color: AppTheme.textSecondaryColor(context)),
               ),
               const SizedBox(height: 12),
               Row(
@@ -228,15 +276,15 @@ class ProfileScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.integration_instructions_outlined,
-                      color: AppTheme.navyPrimary),
+                  Icon(Icons.integration_instructions_outlined,
+                      color: AppTheme.accentColor(context)),
                   const SizedBox(width: 8),
                   Text(
                     s.tr('arch_ready_title'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(context),
                     ),
                   ),
                 ],
@@ -244,9 +292,9 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 s.tr('arch_ready_body'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryColor(context),
                   height: 1.45,
                 ),
               ),
@@ -270,7 +318,8 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _infoRow(IconData icon, String label, String value) {
+  Widget _infoRow(
+      BuildContext context, IconData icon, String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -279,19 +328,19 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(width: 10),
           Text(
             '$label: ',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: AppTheme.textSecondary,
+              color: AppTheme.textSecondaryColor(context),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.navyPrimary,
+                color: AppTheme.headingColor(context),
               ),
             ),
           ),

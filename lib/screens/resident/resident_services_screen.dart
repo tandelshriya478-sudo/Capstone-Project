@@ -25,7 +25,7 @@ class ResidentServicesScreen extends StatelessWidget {
         title: s.tr('srv_announcements'),
         subtitle: s.tr('srv_announcements_sub'),
         icon: Icons.campaign_rounded,
-        color: AppTheme.navyPrimary,
+        color: AppTheme.accentColor(context),
         builder: (_) => const AnnouncementsScreen(),
       ),
       _ServiceItem(
@@ -39,7 +39,7 @@ class ResidentServicesScreen extends StatelessWidget {
         title: s.tr('srv_agm'),
         subtitle: s.tr('srv_agm_sub'),
         icon: Icons.account_balance_rounded,
-        color: AppTheme.navyLight,
+        color: AppTheme.isDark(context) ? AppTheme.skyLight : AppTheme.navyLight,
         builder: (_) => const DocumentsScreen(initialFilter: DocumentType.agm),
       ),
       _ServiceItem(
@@ -60,7 +60,7 @@ class ResidentServicesScreen extends StatelessWidget {
         title: s.tr('srv_properties'),
         subtitle: s.tr('srv_properties_sub'),
         icon: Icons.home_work_rounded,
-        color: AppTheme.navyPrimary,
+        color: AppTheme.accentColor(context),
         builder: (_) => const PropertiesScreen(),
       ),
       _ServiceItem(
@@ -74,7 +74,7 @@ class ResidentServicesScreen extends StatelessWidget {
         title: s.tr('srv_workers'),
         subtitle: s.tr('srv_workers_sub'),
         icon: Icons.badge_rounded,
-        color: AppTheme.navyLight,
+        color: AppTheme.isDark(context) ? AppTheme.skyLight : AppTheme.navyLight,
         builder: (_) => const DomesticWorkersScreen(),
       ),
       _ServiceItem(
@@ -98,16 +98,17 @@ class ResidentServicesScreen extends StatelessWidget {
       children: [
         Text(
           s.tr('all_services'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: AppTheme.navyPrimary,
+            color: AppTheme.headingColor(context),
           ),
         ),
         const SizedBox(height: 4),
         Text(
           s.tr('all_services_sub'),
-          style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+          style: TextStyle(
+              fontSize: 13, color: AppTheme.textSecondaryColor(context)),
         ),
         const SizedBox(height: 16),
         LayoutBuilder(
@@ -137,7 +138,7 @@ class ResidentServicesScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: m.color.withValues(alpha: 0.12),
+                          color: m.color.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(m.icon, color: m.color, size: 22),
@@ -147,10 +148,10 @@ class ResidentServicesScreen extends StatelessWidget {
                         children: [
                           Text(
                             m.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.navyPrimary,
+                              color: AppTheme.headingColor(context),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -158,9 +159,9 @@ class ResidentServicesScreen extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             m.subtitle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.textSecondaryColor(context),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

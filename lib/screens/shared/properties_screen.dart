@@ -87,11 +87,11 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                 StatusBadge(
                                   label: s.listingTypeLabel(prop.type),
                                   textColor: isSale
-                                      ? AppTheme.navyPrimary
+                                      ? AppTheme.accentColor(context)
                                       : AppTheme.skySecondary,
                                   bgColor: isSale
-                                      ? AppTheme.skySoft
-                                      : AppTheme.infoSoft,
+                                      ? AppTheme.softSkyColor(context)
+                                      : AppTheme.softInfoColor(context),
                                 ),
                                 const SizedBox(width: 8),
                                 StatusBadge(
@@ -100,26 +100,26 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                       : s.tr('closed'),
                                   textColor: prop.isAvailable
                                       ? AppTheme.success
-                                      : AppTheme.textMuted,
+                                      : AppTheme.textMutedColor(context),
                                   bgColor: prop.isAvailable
-                                      ? AppTheme.successSoft
-                                      : AppTheme.borderLight,
+                                      ? AppTheme.softSuccessColor(context)
+                                      : AppTheme.borderColor(context),
                                 ),
                                 if (canManage && !prop.isApproved) ...[
                                   const SizedBox(width: 8),
                                   StatusBadge(
                                     label: s.tr('pending_approval'),
                                     textColor: AppTheme.warning,
-                                    bgColor: AppTheme.warningSoft,
+                                    bgColor: AppTheme.softWarningColor(context),
                                   ),
                                 ],
                                 const Spacer(),
                                 Text(
                                   s.dummy('${prop.id}.price', prop.priceDisplay),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
-                                    color: AppTheme.navyPrimary,
+                                    color: AppTheme.headingColor(context),
                                   ),
                                 ),
                               ],
@@ -127,10 +127,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             const SizedBox(height: 10),
                             Text(
                               '${prop.flatNumber} (${prop.wing}) • ${s.dummy('${prop.id}.title', prop.title)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: AppTheme.navyPrimary,
+                                color: AppTheme.headingColor(context),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -145,9 +145,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             const SizedBox(height: 6),
                             Text(
                               s.dummy('${prop.id}.desc', prop.description),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.textSecondaryColor(context),
                                 height: 1.4,
                               ),
                             ),
@@ -157,9 +157,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                 Expanded(
                                   child: Text(
                                     '${s.tr('owner_prefix')}: ${prop.ownerName}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
-                                      color: AppTheme.textMuted,
+                                      color: AppTheme.textMutedColor(context),
                                     ),
                                   ),
                                 ),
@@ -287,10 +287,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 children: [
                   Text(
                     s.tr('post_flat_title'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(ctx),
                     ),
                   ),
                   const SizedBox(height: 12),

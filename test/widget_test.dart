@@ -140,4 +140,50 @@ void main() {
     expect(matches, isNotEmpty);
     expect(matches.first.document.type, DocumentType.agm);
   });
+
+  testWidgets('Dark mode toggle switches MaterialApp themeMode between light and dark',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const SocietyAiApp());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Login to Your Account'));
+    await tester.tap(find.text('Login to Your Account'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Demo Resident'));
+    await tester.tap(find.text('Demo Resident'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Sign In as Resident'));
+    await tester.tap(find.text('Sign In as Resident'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue in English'));
+    await tester.pumpAndSettle();
+
+    MaterialApp app = tester.widget(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.light);
+
+    // Toggle dark mode from AppBar icon
+    await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+    await tester.pumpAndSettle();
+
+    app = tester.widget(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.dark);
+
+    // Navigate to Profile tab and verify Dark Mode switch reflects state and toggles back
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dark Mode'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    app = tester.widget(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.light);
+  });
 }

@@ -98,10 +98,10 @@ class _StaffScreenState extends State<StaffScreen> {
                                     children: [
                                       Text(
                                         member.name,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
-                                          color: AppTheme.navyPrimary,
+                                          color: AppTheme.headingColor(context),
                                         ),
                                       ),
                                       Text(
@@ -121,27 +121,27 @@ class _StaffScreenState extends State<StaffScreen> {
                                       : s.tr('off_duty'),
                                   textColor: member.isOnDuty
                                       ? AppTheme.success
-                                      : AppTheme.textMuted,
+                                      : AppTheme.textMutedColor(context),
                                   bgColor: member.isOnDuty
-                                      ? AppTheme.successSoft
-                                      : AppTheme.borderLight,
+                                      ? AppTheme.softSuccessColor(context)
+                                      : AppTheme.borderColor(context),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 10),
                             Text(
                               '${s.tr('zone_prefix')}: ${s.dummy('zone_${member.id}', member.gateOrZone)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: AppTheme.textPrimary,
+                                color: AppTheme.textPrimaryColor(context),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '${s.tr('shift_prefix')}: ${s.term(member.shift)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.textSecondaryColor(context),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -227,10 +227,10 @@ class _StaffScreenState extends State<StaffScreen> {
                 children: [
                   Text(
                     s.tr('add_security_staff'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(ctx),
                     ),
                   ),
                   const SizedBox(height: 12),

@@ -13,7 +13,6 @@ class WelcomeScreen extends StatelessWidget {
     final s = StateScope.of(context).strings;
 
     return Scaffold(
-      backgroundColor: AppTheme.scaffoldBg,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -99,26 +98,29 @@ class WelcomeScreen extends StatelessWidget {
               const SizedBox(height: 22),
               Text(
                 s.tr('platform_highlights'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.navyPrimary,
+                  color: AppTheme.headingColor(context),
                 ),
               ),
               const SizedBox(height: 12),
               _featureTile(
+                context: context,
                 icon: Icons.smart_toy_rounded,
                 title: s.tr('highlight_ai_title'),
                 subtitle: s.tr('highlight_ai_sub'),
               ),
               const SizedBox(height: 10),
               _featureTile(
+                context: context,
                 icon: Icons.analytics_rounded,
                 title: s.tr('highlight_cmp_title'),
                 subtitle: s.tr('highlight_cmp_sub'),
               ),
               const SizedBox(height: 10),
               _featureTile(
+                context: context,
                 icon: Icons.security_rounded,
                 title: s.tr('highlight_ops_title'),
                 subtitle: s.tr('highlight_ops_sub'),
@@ -147,7 +149,8 @@ class WelcomeScreen extends StatelessWidget {
               Center(
                 child: Text(
                   s.tr('demo_mode_footer'),
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  style: TextStyle(
+                      fontSize: 12, color: AppTheme.textMutedColor(context)),
                 ),
               ),
             ],
@@ -158,6 +161,7 @@ class WelcomeScreen extends StatelessWidget {
   }
 
   Widget _featureTile({
+    required BuildContext context,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -169,10 +173,10 @@ class WelcomeScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppTheme.skySoft,
+              color: AppTheme.softSkyColor(context),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: AppTheme.navyPrimary, size: 22),
+            child: Icon(icon, color: AppTheme.accentColor(context), size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -181,18 +185,18 @@ class WelcomeScreen extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.navyPrimary,
+                    color: AppTheme.headingColor(context),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.textSecondaryColor(context),
                   ),
                 ),
               ],

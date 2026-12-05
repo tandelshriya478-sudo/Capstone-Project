@@ -129,8 +129,8 @@ class _AccountsScreenState extends State<AccountsScreen>
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: due.isPaid
-                                  ? AppTheme.successSoft
-                                  : AppTheme.warningSoft,
+                                  ? AppTheme.softSuccessColor(context)
+                                  : AppTheme.softWarningColor(context),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
@@ -147,9 +147,9 @@ class _AccountsScreenState extends State<AccountsScreen>
                               children: [
                                 Text(
                                   '${s.term(due.billingMonth)} • ${due.flatNumber}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w700,
-                                    color: AppTheme.navyPrimary,
+                                    color: AppTheme.headingColor(context),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -157,9 +157,9 @@ class _AccountsScreenState extends State<AccountsScreen>
                                   due.isPaid
                                       ? '${due.residentName} • ${s.tr('receipt_prefix')} ${due.receiptNo ?? ''}'
                                       : '${due.residentName} • ${s.tr('due_prefix')} ${AppFormatters.shortDate(due.dueDate)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppTheme.textSecondary,
+                                    color: AppTheme.textSecondaryColor(context),
                                   ),
                                 ),
                               ],
@@ -171,9 +171,9 @@ class _AccountsScreenState extends State<AccountsScreen>
                             children: [
                               Text(
                                 AppFormatters.currency(due.amount),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  color: AppTheme.navyPrimary,
+                                  color: AppTheme.headingColor(context),
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -209,15 +209,15 @@ class _AccountsScreenState extends State<AccountsScreen>
                                         ? AppTheme.success
                                         : AppTheme.warning,
                                     bgColor: due.isPaid
-                                        ? AppTheme.successSoft
-                                        : AppTheme.warningSoft,
+                                        ? AppTheme.softSuccessColor(context)
+                                        : AppTheme.softWarningColor(context),
                                   ),
                                 )
                               else
                                 StatusBadge(
                                   label: s.tr('paid'),
                                   textColor: AppTheme.success,
-                                  bgColor: AppTheme.successSoft,
+                                  bgColor: AppTheme.softSuccessColor(context),
                                 ),
                             ],
                           ),
@@ -240,8 +240,8 @@ class _AccountsScreenState extends State<AccountsScreen>
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: isIncome
-                                  ? AppTheme.successSoft
-                                  : AppTheme.dangerSoft,
+                                  ? AppTheme.softSuccessColor(context)
+                                  : AppTheme.softDangerColor(context),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
@@ -258,25 +258,25 @@ class _AccountsScreenState extends State<AccountsScreen>
                               children: [
                                 Text(
                                   s.dummy('${tx.id}.title', tx.title),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w700,
-                                    color: AppTheme.navyPrimary,
+                                    color: AppTheme.headingColor(context),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   s.dummy('${tx.id}.desc', tx.description),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
-                                    color: AppTheme.textSecondary,
+                                    color: AppTheme.textSecondaryColor(context),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   '${s.term(tx.category)} • ${AppFormatters.shortDate(tx.date)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11.5,
-                                    color: AppTheme.textMuted,
+                                    color: AppTheme.textMutedColor(context),
                                   ),
                                 ),
                               ],
@@ -363,10 +363,10 @@ class _AccountsScreenState extends State<AccountsScreen>
                 children: [
                   Text(
                     s.tr('add_account_entry'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(ctx),
                     ),
                   ),
                   const SizedBox(height: 14),

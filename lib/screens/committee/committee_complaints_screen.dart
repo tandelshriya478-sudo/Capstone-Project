@@ -109,24 +109,24 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                               const SizedBox(width: 8),
                               StatusBadge(
                                 label: s.categoryLabel(c.category),
-                                textColor: AppTheme.navyPrimary,
-                                bgColor: AppTheme.scaffoldBg,
+                                textColor: AppTheme.headingColor(context),
+                                bgColor: AppTheme.elevatedColor(context),
                               ),
                               const Spacer(),
                               StatusBadge(
                                 label: s.priorityLabel(c.priority),
                                 textColor: AppFormatters.priorityColor(c.priority),
-                                bgColor: AppFormatters.priorityBg(c.priority),
+                                bgColor: AppFormatters.priorityBg(c.priority, context),
                               ),
                             ],
                           ),
                           const SizedBox(height: 8),
                           Text(
                             s.dummy('${c.id}.title', c.title),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.navyPrimary,
+                              color: AppTheme.headingColor(context),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -134,9 +134,9 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                             s.dummy('${c.id}.desc', c.description),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.textSecondaryColor(context),
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -145,7 +145,7 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                               StatusBadge(
                                 label: s.statusLabel(c.status),
                                 textColor: AppFormatters.statusColor(c.status),
-                                bgColor: AppFormatters.statusBg(c.status),
+                                bgColor: AppFormatters.statusBg(c.status, context),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -153,15 +153,15 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
                                   c.assignedTo != null
                                       ? '${s.tr('assigned_prefix')}: ${s.dummy('${c.id}.assigned', c.assignedTo!)}'
                                       : s.tr('unassigned_tap'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppTheme.textMuted,
+                                    color: AppTheme.textMutedColor(context),
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const Icon(Icons.edit_note_rounded,
-                                  color: AppTheme.navyPrimary),
+                              Icon(Icons.edit_note_rounded,
+                                  color: AppTheme.accentColor(context)),
                             ],
                           ),
                         ],
@@ -203,19 +203,19 @@ class _CommitteeComplaintsScreenState extends State<CommitteeComplaintsScreen> {
               children: [
                 Text(
                   '${s.tr('manage_ticket')} ${c.id} (${c.flatNumber})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.navyPrimary,
+                    color: AppTheme.headingColor(ctx),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   c.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.textSecondaryColor(ctx),
                   ),
                 ),
                 const SizedBox(height: 14),

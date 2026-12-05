@@ -102,15 +102,15 @@ class EmergencyContactsScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
                         color: c.category == 'Public Emergency'
-                            ? AppTheme.dangerSoft
-                            : AppTheme.skySoft,
+                            ? AppTheme.softDangerColor(context)
+                            : AppTheme.softSkyColor(context),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
                         _iconForCategory(c.category),
                         color: c.category == 'Public Emergency'
                             ? AppTheme.danger
-                            : AppTheme.navyPrimary,
+                            : AppTheme.accentColor(context),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -120,18 +120,18 @@ class EmergencyContactsScreen extends StatelessWidget {
                         children: [
                           Text(
                             s.dummy('${c.id}.title', c.title),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 14.5,
-                              color: AppTheme.navyPrimary,
+                              color: AppTheme.headingColor(context),
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             s.dummy('${c.id}.sub', c.subtitle),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.textSecondaryColor(context),
                             ),
                           ),
                           const SizedBox(height: 5),
@@ -141,10 +141,10 @@ class EmergencyContactsScreen extends StatelessWidget {
                                 : s.tr('office_hours'),
                             textColor: c.isAvailable24x7
                                 ? AppTheme.success
-                                : AppTheme.navyPrimary,
+                                : AppTheme.accentColor(context),
                             bgColor: c.isAvailable24x7
-                                ? AppTheme.successSoft
-                                : AppTheme.skySoft,
+                                ? AppTheme.softSuccessColor(context)
+                                : AppTheme.softSkyColor(context),
                           ),
                         ],
                       ),
@@ -161,7 +161,9 @@ class EmergencyContactsScreen extends StatelessWidget {
                       icon: const Icon(Icons.call_rounded, size: 16),
                       label: Text(c.phone.length <= 5 ? c.phone : s.tr('call')),
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.navyPrimary,
+                        backgroundColor: AppTheme.isDark(context)
+                            ? AppTheme.skySecondary
+                            : AppTheme.navyPrimary,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 10),
                       ),

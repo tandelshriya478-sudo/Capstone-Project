@@ -57,7 +57,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                   title: s.tr('total_slots'),
                   value: '${state.parkingSlots.length}',
                   icon: Icons.local_parking_rounded,
-                  accentColor: AppTheme.navyPrimary,
+                  accentColor: AppTheme.accentColor(context),
                 ),
               ),
               const SizedBox(width: 10),
@@ -88,7 +88,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: AppCard(
                     borderColor: AppTheme.skySecondary,
-                    color: AppTheme.skySoft.withValues(alpha: 0.35),
+                    color: AppTheme.softSkyColor(context).withValues(alpha: 0.45),
                     child: Row(
                       children: [
                         Container(
@@ -113,17 +113,17 @@ class _ParkingScreenState extends State<ParkingScreen> {
                             children: [
                               Text(
                                 '${slot.slotCode} • ${s.term(slot.level)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  color: AppTheme.navyPrimary,
+                                  color: AppTheme.headingColor(context),
                                 ),
                               ),
                               const SizedBox(height: 3),
                               Text(
                                 '${slot.vehicleModel ?? ''} (${slot.vehicleNumber ?? ''})',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
-                                  color: AppTheme.textSecondary,
+                                  color: AppTheme.textSecondaryColor(context),
                                 ),
                               ),
                             ],
@@ -131,8 +131,8 @@ class _ParkingScreenState extends State<ParkingScreen> {
                         ),
                         StatusBadge(
                           label: s.vehicleTypeLabel(slot.vehicleType),
-                          textColor: AppTheme.navyPrimary,
-                          bgColor: Colors.white,
+                          textColor: AppTheme.headingColor(context),
+                          bgColor: AppTheme.cardColor(context),
                         ),
                       ],
                     ),
@@ -171,7 +171,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppTheme.skySoft,
+                        color: AppTheme.softSkyColor(context),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
@@ -180,7 +180,7 @@ class _ParkingScreenState extends State<ParkingScreen> {
                             : slot.vehicleType == VehicleType.ev
                                 ? Icons.ev_station_rounded
                                 : Icons.directions_car_filled_rounded,
-                        color: AppTheme.navyPrimary,
+                        color: AppTheme.accentColor(context),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -190,9 +190,9 @@ class _ParkingScreenState extends State<ParkingScreen> {
                         children: [
                           Text(
                             '${slot.slotCode} (${s.vehicleTypeLabel(slot.vehicleType)})',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.navyPrimary,
+                              color: AppTheme.headingColor(context),
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -200,9 +200,9 @@ class _ParkingScreenState extends State<ParkingScreen> {
                             slot.status == ParkingStatus.occupied
                                 ? '${slot.allocatedFlat} • ${slot.ownerName} • ${slot.vehicleNumber ?? ''}'
                                 : '${s.term(slot.level)} • ${s.tr('available_for')} ${slot.status == ParkingStatus.visitor ? s.tr('visitors') : s.tr('allocation')}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.textSecondaryColor(context),
                             ),
                           ),
                         ],
@@ -214,8 +214,8 @@ class _ParkingScreenState extends State<ParkingScreen> {
                       children: [
                         StatusBadge(
                           label: s.parkingStatusLabel(slot.status),
-                          textColor: _statusColor(slot.status),
-                          bgColor: _statusBg(slot.status),
+                          textColor: _statusColor(context, slot.status),
+                          bgColor: _statusBg(context, slot.status),
                         ),
                         if (canManage) ...[
                           const SizedBox(height: 4),
@@ -240,10 +240,10 @@ class _ParkingScreenState extends State<ParkingScreen> {
     );
   }
 
-  Color _statusColor(ParkingStatus st) {
+  Color _statusColor(BuildContext context, ParkingStatus st) {
     switch (st) {
       case ParkingStatus.occupied:
-        return AppTheme.navyPrimary;
+        return AppTheme.headingColor(context);
       case ParkingStatus.vacant:
         return AppTheme.success;
       case ParkingStatus.visitor:
@@ -251,14 +251,14 @@ class _ParkingScreenState extends State<ParkingScreen> {
     }
   }
 
-  Color _statusBg(ParkingStatus st) {
+  Color _statusBg(BuildContext context, ParkingStatus st) {
     switch (st) {
       case ParkingStatus.occupied:
-        return AppTheme.borderLight;
+        return AppTheme.borderColor(context);
       case ParkingStatus.vacant:
-        return AppTheme.successSoft;
+        return AppTheme.softSuccessColor(context);
       case ParkingStatus.visitor:
-        return AppTheme.skySoft;
+        return AppTheme.softSkyColor(context);
     }
   }
 
@@ -294,10 +294,10 @@ class _ParkingScreenState extends State<ParkingScreen> {
                 children: [
                   Text(
                     '${s.tr('manage_slot')} ${slot.slotCode}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(ctx),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -405,10 +405,10 @@ class _ParkingScreenState extends State<ParkingScreen> {
               children: [
                 Text(
                   s.tr('add_parking_slot'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.navyPrimary,
+                    color: AppTheme.headingColor(ctx),
                   ),
                 ),
                 const SizedBox(height: 14),

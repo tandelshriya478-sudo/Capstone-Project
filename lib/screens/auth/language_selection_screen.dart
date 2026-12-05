@@ -169,11 +169,11 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                         return AppCard(
                           onTap: () => setState(() => _selected = lang),
                           color: isSelected
-                              ? AppTheme.skySoft.withValues(alpha: 0.5)
-                              : AppTheme.cardWhite,
+                              ? AppTheme.softSkyColor(context).withValues(alpha: 0.65)
+                              : AppTheme.cardColor(context),
                           borderColor: isSelected
                               ? AppTheme.skySecondary
-                              : AppTheme.borderLight,
+                              : AppTheme.borderColor(context),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 12,
@@ -187,7 +187,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                                 decoration: BoxDecoration(
                                   color: isSelected
                                       ? AppTheme.navyPrimary
-                                      : AppTheme.scaffoldBg,
+                                      : AppTheme.elevatedColor(context),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -195,7 +195,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                                   style: TextStyle(
                                     color: isSelected
                                         ? AppTheme.skyLight
-                                        : AppTheme.navyPrimary,
+                                        : AppTheme.headingColor(context),
                                     fontWeight: FontWeight.w800,
                                     fontSize: 15,
                                   ),
@@ -210,10 +210,10 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                                       children: [
                                         Text(
                                           lang.nativeName,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 15.5,
                                             fontWeight: FontWeight.w800,
-                                            color: AppTheme.navyPrimary,
+                                            color: AppTheme.headingColor(context),
                                           ),
                                         ),
                                         if (lang.nativeName !=
@@ -221,10 +221,10 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                                           const SizedBox(width: 8),
                                           Text(
                                             '(${lang.englishName})',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w600,
-                                              color: AppTheme.textSecondary,
+                                              color: AppTheme.textSecondaryColor(context),
                                             ),
                                           ),
                                         ],
@@ -233,9 +233,9 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                                     const SizedBox(height: 3),
                                     Text(
                                       lang.greetingPreview,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12.5,
-                                        color: AppTheme.textSecondary,
+                                        color: AppTheme.textSecondaryColor(context),
                                       ),
                                     ),
                                   ],
@@ -247,7 +247,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                                     : Icons.radio_button_unchecked_rounded,
                                 color: isSelected
                                     ? AppTheme.skySecondary
-                                    : AppTheme.textMuted,
+                                    : AppTheme.textMutedColor(context),
                               ),
                             ],
                           ),
@@ -257,9 +257,11 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
             ),
             Container(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: AppTheme.borderLight)),
+              decoration: BoxDecoration(
+                color: AppTheme.cardColor(context),
+                border: Border(
+                  top: BorderSide(color: AppTheme.borderColor(context)),
+                ),
               ),
               child: ElevatedButton.icon(
                 onPressed: () => _confirmAndContinue(),

@@ -268,15 +268,15 @@ class ResidentHomeScreen extends StatelessWidget {
                         children: [
                           StatusBadge(
                             label: s.term(ann.category),
-                            textColor: AppTheme.navyPrimary,
-                            bgColor: AppTheme.skySoft,
+                            textColor: AppTheme.accentColor(context),
+                            bgColor: AppTheme.softSkyColor(context),
                           ),
                           const Spacer(),
                           Text(
                             AppFormatters.relativeTime(ann.createdAt, s),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: AppTheme.textMuted,
+                              color: AppTheme.textMutedColor(context),
                             ),
                           ),
                         ],
@@ -284,10 +284,10 @@ class ResidentHomeScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         s.dummy('${ann.id}.title', ann.title),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 14.5,
-                          color: AppTheme.navyPrimary,
+                          color: AppTheme.headingColor(context),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -295,9 +295,9 @@ class ResidentHomeScreen extends StatelessWidget {
                         s.dummy('${ann.id}.msg', ann.message),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.8,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.textSecondaryColor(context),
                         ),
                       ),
                     ],
@@ -307,7 +307,7 @@ class ResidentHomeScreen extends StatelessWidget {
             ),
         const SizedBox(height: 8),
         AppCard(
-          color: AppTheme.skySoft.withValues(alpha: 0.55),
+          color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
           borderColor: AppTheme.skyLight.withValues(alpha: 0.6),
           onTap: () => onSwitchTab(2),
           child: Row(
@@ -328,25 +328,25 @@ class ResidentHomeScreen extends StatelessWidget {
                   children: [
                     Text(
                       s.tr('ask_ai_title'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.navyPrimary,
+                        color: AppTheme.headingColor(context),
                         fontSize: 15,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       s.tr('ask_ai_sub'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryColor(context),
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded,
-                  size: 16, color: AppTheme.navyPrimary),
+              Icon(Icons.arrow_forward_ios_rounded,
+                  size: 16, color: AppTheme.accentColor(context)),
             ],
           ),
         ),
@@ -369,24 +369,24 @@ class ResidentHomeScreen extends StatelessWidget {
           width: 82,
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppTheme.cardColor(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.borderLight),
+            border: Border.all(color: AppTheme.borderColor(context)),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: AppTheme.navyPrimary, size: 24),
+              Icon(icon, color: AppTheme.accentColor(context), size: 24),
               const SizedBox(height: 8),
               Text(
                 label,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.textPrimaryColor(context),
                 ),
               ),
             ],

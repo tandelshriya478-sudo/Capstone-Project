@@ -116,24 +116,24 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                               const SizedBox(width: 8),
                               StatusBadge(
                                 label: s.categoryLabel(c.category),
-                                textColor: AppTheme.navyPrimary,
-                                bgColor: AppTheme.scaffoldBg,
+                                textColor: AppTheme.headingColor(context),
+                                bgColor: AppTheme.elevatedColor(context),
                               ),
                               const Spacer(),
                               StatusBadge(
                                 label: s.priorityLabel(c.priority),
                                 textColor: AppFormatters.priorityColor(c.priority),
-                                bgColor: AppFormatters.priorityBg(c.priority),
+                                bgColor: AppFormatters.priorityBg(c.priority, context),
                               ),
                             ],
                           ),
                           const SizedBox(height: 8),
                           Text(
                             s.dummy('${c.id}.title', c.title),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.navyPrimary,
+                              color: AppTheme.headingColor(context),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -141,9 +141,9 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                             s.dummy('${c.id}.desc', c.description),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.textSecondaryColor(context),
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -152,14 +152,14 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                               StatusBadge(
                                 label: s.statusLabel(c.status),
                                 textColor: AppFormatters.statusColor(c.status),
-                                bgColor: AppFormatters.statusBg(c.status),
+                                bgColor: AppFormatters.statusBg(c.status, context),
                               ),
                               const Spacer(),
                               Text(
                                 '${c.flatNumber} • ${AppFormatters.relativeTime(c.createdAt, s)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: AppTheme.textMuted,
+                                  color: AppTheme.textMutedColor(context),
                                 ),
                               ),
                             ],
@@ -182,7 +182,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => Padding(
+      builder: (sheetCtx) => Padding(
         padding: const EdgeInsets.all(22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -201,46 +201,47 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                 StatusBadge(
                   label: '${s.priorityLabel(c.priority)} ${s.tr('priority_suffix')}',
                   textColor: AppFormatters.priorityColor(c.priority),
-                  bgColor: AppFormatters.priorityBg(c.priority),
+                  bgColor: AppFormatters.priorityBg(c.priority, sheetCtx),
                 ),
                 const Spacer(),
                 StatusBadge(
                   label: s.statusLabel(c.status),
                   textColor: AppFormatters.statusColor(c.status),
-                  bgColor: AppFormatters.statusBg(c.status),
+                  bgColor: AppFormatters.statusBg(c.status, sheetCtx),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             Text(
               s.dummy('${c.id}.title', c.title),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.navyPrimary,
+                color: AppTheme.headingColor(sheetCtx),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               s.dummy('${c.id}.desc', c.description),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: AppTheme.textSecondary,
+                color: AppTheme.textSecondaryColor(sheetCtx),
                 height: 1.45,
               ),
             ),
             const SizedBox(height: 16),
             Text(
               s.tr('resolution_progress'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: AppTheme.navyPrimary,
+                color: AppTheme.headingColor(sheetCtx),
               ),
             ),
             const SizedBox(height: 10),
-            _stepTile(
+            _stepTile(sheetCtx,
                 s.tr('ticket_registered'), AppFormatters.shortDate(c.createdAt), true),
             _stepTile(
+              sheetCtx,
               s.tr('assigned_in_progress'),
               c.assignedTo != null
                   ? s.dummy('${c.id}.assigned', c.assignedTo!)
@@ -248,6 +249,7 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
               c.status != ComplaintStatus.pending,
             ),
             _stepTile(
+              sheetCtx,
               s.tr('resolved'),
               c.committeeRemark != null
                   ? s.dummy('${c.id}.remark', c.committeeRemark!)
@@ -265,14 +267,15 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
     );
   }
 
-  Widget _stepTile(String title, String subtitle, bool done) {
+  Widget _stepTile(
+      BuildContext context, String title, String subtitle, bool done) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
           Icon(
             done ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-            color: done ? AppTheme.success : AppTheme.textMuted,
+            color: done ? AppTheme.success : AppTheme.textMutedColor(context),
             size: 20,
           ),
           const SizedBox(width: 10),
@@ -284,12 +287,15 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                   title,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: done ? AppTheme.navyPrimary : AppTheme.textMuted,
+                    color: done
+                        ? AppTheme.headingColor(context)
+                        : AppTheme.textMutedColor(context),
                   ),
                 ),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                  style: TextStyle(
+                      fontSize: 12, color: AppTheme.textSecondaryColor(context)),
                 ),
               ],
             ),
@@ -330,10 +336,10 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                 children: [
                   Text(
                     s.tr('register_complaint'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(ctx),
                     ),
                   ),
                   const SizedBox(height: 12),

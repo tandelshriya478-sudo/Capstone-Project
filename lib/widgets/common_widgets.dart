@@ -19,19 +19,22 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
     final content = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? AppTheme.cardWhite,
+        color: color ?? AppTheme.cardColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor ?? AppTheme.borderLight),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080F2547),
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
+        border: Border.all(color: borderColor ?? AppTheme.borderColor(context)),
+        boxShadow: isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x080F2547),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
       ),
       child: child,
     );
@@ -115,10 +118,10 @@ class SectionHeader extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16.5,
               fontWeight: FontWeight.w700,
-              color: AppTheme.navyPrimary,
+              color: AppTheme.headingColor(context),
               letterSpacing: -0.2,
             ),
           ),
@@ -178,16 +181,17 @@ class StatCard extends StatelessWidget {
                 child: Icon(icon, color: accentColor, size: 20),
               ),
               if (onTap != null)
-                const Icon(Icons.arrow_forward_ios, size: 13, color: AppTheme.textMuted),
+                Icon(Icons.arrow_forward_ios,
+                    size: 13, color: AppTheme.textMutedColor(context)),
             ],
           ),
           const SizedBox(height: 12),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppTheme.navyPrimary,
+              color: AppTheme.headingColor(context),
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -195,17 +199,18 @@ class StatCard extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: AppTheme.textSecondary,
+              color: AppTheme.textSecondaryColor(context),
             ),
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 2),
             Text(
               subtitle!,
-              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+              style: TextStyle(
+                  fontSize: 11, color: AppTheme.textMutedColor(context)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -238,27 +243,28 @@ class EmptyStateView extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: const BoxDecoration(
-                color: AppTheme.skySoft,
+              decoration: BoxDecoration(
+                color: AppTheme.softSkyColor(context),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 36, color: AppTheme.navyPrimary),
+              child: Icon(icon, size: 36, color: AppTheme.accentColor(context)),
             ),
             const SizedBox(height: 14),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.navyPrimary,
+                color: AppTheme.headingColor(context),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+              style: TextStyle(
+                  fontSize: 13, color: AppTheme.textSecondaryColor(context)),
             ),
           ],
         ),

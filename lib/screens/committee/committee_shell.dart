@@ -20,7 +20,8 @@ class _CommitteeShellState extends State<CommitteeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final s = StateScope.of(context).strings;
+    final state = StateScope.of(context);
+    final s = state.strings;
     final titles = [
       s.tr('title_committee_overview'),
       s.tr('title_complaint_triage'),
@@ -41,6 +42,15 @@ class _CommitteeShellState extends State<CommitteeShell> {
       appBar: AppBar(
         title: Text(titles[_tabIndex]),
         actions: [
+          IconButton(
+            tooltip: s.tr('dark_mode'),
+            icon: Icon(
+              state.isDarkMode
+                  ? Icons.light_mode_rounded
+                  : Icons.dark_mode_rounded,
+            ),
+            onPressed: state.toggleDarkMode,
+          ),
           IconButton(
             tooltip: s.tr('ai_doc_search'),
             icon: const Icon(Icons.manage_search_rounded),

@@ -147,7 +147,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                 value: AppFormatters.currency(state.societyBalance),
                 subtitle: s.tr('manage_accounts'),
                 icon: Icons.account_balance_wallet_rounded,
-                accentColor: AppTheme.navyPrimary,
+                accentColor: AppTheme.accentColor(context),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -283,17 +283,17 @@ class CommitteeHomeScreen extends StatelessWidget {
                               s.dummy('${c.id}.title', c.title),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                color: AppTheme.navyPrimary,
+                                color: AppTheme.headingColor(context),
                               ),
                             ),
                             const SizedBox(height: 3),
                             Text(
                               '${c.flatNumber} • ${s.categoryLabel(c.category)} • ${s.statusLabel(c.status)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.textSecondaryColor(context),
                               ),
                             ),
                           ],
@@ -303,7 +303,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                       StatusBadge(
                         label: s.priorityLabel(c.priority),
                         textColor: AppFormatters.priorityColor(c.priority),
-                        bgColor: AppFormatters.priorityBg(c.priority),
+                        bgColor: AppFormatters.priorityBg(c.priority, context),
                       ),
                     ],
                   ),
@@ -356,17 +356,17 @@ class CommitteeHomeScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
         child: Column(
           children: [
-            Icon(icon, color: AppTheme.navyPrimary, size: 24),
+            Icon(icon, color: AppTheme.accentColor(context), size: 24),
             const SizedBox(height: 6),
             Text(
               label,
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.navyPrimary,
+                color: AppTheme.headingColor(context),
               ),
             ),
           ],

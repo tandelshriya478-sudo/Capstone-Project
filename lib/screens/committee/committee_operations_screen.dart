@@ -28,7 +28,7 @@ class CommitteeOperationsScreen extends StatelessWidget {
         subtitle: s.tr('op_announcements_sub'),
         badge: '${state.announcements.length} ${s.tr('active_suffix')}',
         icon: Icons.campaign_rounded,
-        color: AppTheme.navyPrimary,
+        color: AppTheme.accentColor(context),
         builder: (_) => const AnnouncementsScreen(allowManagement: true),
       ),
       _OperationItem(
@@ -52,7 +52,7 @@ class CommitteeOperationsScreen extends StatelessWidget {
         subtitle: s.tr('op_parking_sub'),
         badge: '${state.parkingSlots.length} ${s.tr('slots_suffix')}',
         icon: Icons.local_parking_rounded,
-        color: AppTheme.navyLight,
+        color: AppTheme.isDark(context) ? AppTheme.skyLight : AppTheme.navyLight,
         builder: (_) => const ParkingScreen(allowManagement: true),
       ),
       _OperationItem(
@@ -80,7 +80,7 @@ class CommitteeOperationsScreen extends StatelessWidget {
             ? '$pendingProperties ${s.tr('pending_suffix')}'
             : '${state.propertyListings.length} ${s.tr('listings_suffix')}',
         icon: Icons.home_work_rounded,
-        color: AppTheme.navyPrimary,
+        color: AppTheme.accentColor(context),
         builder: (_) => const PropertiesScreen(allowManagement: true),
       ),
     ];
@@ -100,7 +100,7 @@ class CommitteeOperationsScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: item.color.withValues(alpha: 0.12),
+                  color: item.color.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(item.icon, color: item.color, size: 24),
@@ -112,18 +112,18 @@ class CommitteeOperationsScreen extends StatelessWidget {
                   children: [
                     Text(
                       item.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.navyPrimary,
+                        color: AppTheme.headingColor(context),
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       item.subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryColor(context),
                       ),
                     ),
                   ],
@@ -132,8 +132,8 @@ class CommitteeOperationsScreen extends StatelessWidget {
               const SizedBox(width: 8),
               StatusBadge(
                 label: item.badge,
-                textColor: AppTheme.navyPrimary,
-                bgColor: AppTheme.skySoft,
+                textColor: AppTheme.accentColor(context),
+                bgColor: AppTheme.softSkyColor(context),
               ),
             ],
           ),

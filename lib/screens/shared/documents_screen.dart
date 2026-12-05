@@ -112,12 +112,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: AppTheme.skySoft,
+                                color: AppTheme.softSkyColor(context),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Icon(
                                 _iconForType(doc.type),
-                                color: AppTheme.navyPrimary,
+                                color: AppTheme.accentColor(context),
                                 size: 24,
                               ),
                             ),
@@ -130,15 +130,15 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                     children: [
                                       StatusBadge(
                                         label: s.docTypeLabel(doc.type),
-                                        textColor: AppTheme.navyPrimary,
-                                        bgColor: AppTheme.skySoft,
+                                        textColor: AppTheme.accentColor(context),
+                                        bgColor: AppTheme.softSkyColor(context),
                                       ),
                                       const Spacer(),
                                       Text(
                                         doc.fileSize,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11.5,
-                                          color: AppTheme.textMuted,
+                                          color: AppTheme.textMutedColor(context),
                                         ),
                                       ),
                                     ],
@@ -146,10 +146,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                   const SizedBox(height: 8),
                                   Text(
                                     s.dummy('${doc.id}.title', doc.title),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
-                                      color: AppTheme.navyPrimary,
+                                      color: AppTheme.headingColor(context),
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -157,9 +157,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                     s.dummy('${doc.id}.sum', doc.summary),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
-                                      color: AppTheme.textSecondary,
+                                      color: AppTheme.textSecondaryColor(context),
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -168,9 +168,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                       Expanded(
                                         child: Text(
                                           '${doc.fileName} • ${AppFormatters.shortDate(doc.uploadedAt)}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11.5,
-                                            color: AppTheme.textMuted,
+                                            color: AppTheme.textMutedColor(context),
                                           ),
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -252,10 +252,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 children: [
                   Text(
                     s.tr('upload_society_doc'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(ctx),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -360,7 +360,7 @@ void showDocumentPreviewSheet(BuildContext context, SocietyDocumentModel doc) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
-    builder: (_) => DraggableScrollableSheet(
+    builder: (sheetCtx) => DraggableScrollableSheet(
       initialChildSize: 0.65,
       minChildSize: 0.4,
       maxChildSize: 0.9,
@@ -375,40 +375,42 @@ void showDocumentPreviewSheet(BuildContext context, SocietyDocumentModel doc) {
               children: [
                 StatusBadge(
                   label: s.docTypeLabel(doc.type),
-                  textColor: AppTheme.navyPrimary,
-                  bgColor: AppTheme.skySoft,
+                  textColor: AppTheme.accentColor(sheetCtx),
+                  bgColor: AppTheme.softSkyColor(sheetCtx),
                 ),
                 const Spacer(),
                 Text(
                   '${doc.fileName} (${doc.fileSize})',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  style: TextStyle(
+                      fontSize: 12, color: AppTheme.textMutedColor(sheetCtx)),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             Text(
               s.dummy('${doc.id}.title', doc.title),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.navyPrimary,
+                color: AppTheme.headingColor(sheetCtx),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               '${s.tr('uploaded_by')} ${doc.uploadedBy} • ${AppFormatters.shortDate(doc.uploadedAt)}',
-              style:
-                  const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+              style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.textSecondaryColor(sheetCtx)),
             ),
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 14),
             Text(
               s.dummy('${doc.id}.cnt', doc.content),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14.5,
                 height: 1.55,
-                color: AppTheme.textPrimary,
+                color: AppTheme.textPrimaryColor(sheetCtx),
               ),
             ),
             if (doc.tags.isNotEmpty) ...[

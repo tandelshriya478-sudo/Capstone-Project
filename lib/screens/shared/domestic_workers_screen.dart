@@ -71,8 +71,8 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                             Row(
                               children: [
                                 CircleAvatar(
-                                  backgroundColor: AppTheme.skySoft,
-                                  foregroundColor: AppTheme.navyPrimary,
+                                  backgroundColor: AppTheme.softSkyColor(context),
+                                  foregroundColor: AppTheme.accentColor(context),
                                   child: Text(
                                     w.name.substring(0, 1).toUpperCase(),
                                     style: const TextStyle(fontWeight: FontWeight.w800),
@@ -85,17 +85,17 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                     children: [
                                       Text(
                                         '${w.name} • ${s.term(w.serviceType)}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
-                                          color: AppTheme.navyPrimary,
+                                          color: AppTheme.headingColor(context),
                                         ),
                                       ),
                                       Text(
                                         '${w.passId} • ${s.term(w.idProofType)}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
-                                          color: AppTheme.textSecondary,
+                                          color: AppTheme.textSecondaryColor(context),
                                         ),
                                       ),
                                     ],
@@ -107,10 +107,10 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                       : s.tr('outside'),
                                   textColor: w.isInsidePremises
                                       ? AppTheme.success
-                                      : AppTheme.textMuted,
+                                      : AppTheme.textMutedColor(context),
                                   bgColor: w.isInsidePremises
-                                      ? AppTheme.successSoft
-                                      : AppTheme.borderLight,
+                                      ? AppTheme.softSuccessColor(context)
+                                      : AppTheme.borderColor(context),
                                 ),
                               ],
                             ),
@@ -127,8 +127,8 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                       ? AppTheme.skySecondary
                                       : AppTheme.warning,
                                   bgColor: w.isVerified
-                                      ? AppTheme.skySoft
-                                      : AppTheme.warningSoft,
+                                      ? AppTheme.softSkyColor(context)
+                                      : AppTheme.softWarningColor(context),
                                   icon: w.isVerified
                                       ? Icons.verified_rounded
                                       : Icons.hourglass_top_rounded,
@@ -136,8 +136,8 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                                 StatusBadge(
                                   label:
                                       '${s.tr('flats_prefix')}: ${w.assignedFlats.join(', ')}',
-                                  textColor: AppTheme.navyPrimary,
-                                  bgColor: AppTheme.scaffoldBg,
+                                  textColor: AppTheme.headingColor(context),
+                                  bgColor: AppTheme.elevatedColor(context),
                                 ),
                               ],
                             ),
@@ -146,9 +146,9 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                               children: [
                                 Text(
                                   '${s.tr('shift_prefix')}: ${w.shiftTiming}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppTheme.textMuted,
+                                    color: AppTheme.textMutedColor(context),
                                   ),
                                 ),
                                 const Spacer(),
@@ -221,7 +221,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => Padding(
+      builder: (sheetCtx) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -229,17 +229,17 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
           children: [
             Text(
               '${worker.name} • ${s.tr('gate_logs')} (${worker.passId})',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.navyPrimary,
+                color: AppTheme.headingColor(sheetCtx),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               '${s.tr('phone')}: ${worker.phone} • ${s.tr('flats_prefix')}: ${worker.assignedFlats.join(', ')}',
-              style:
-                  const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+              style: TextStyle(
+                  fontSize: 13, color: AppTheme.textSecondaryColor(sheetCtx)),
             ),
             const SizedBox(height: 14),
             if (worker.logs.isEmpty)
@@ -248,7 +248,7 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                 child: Center(
                   child: Text(
                     s.tr('no_gate_logs'),
-                    style: const TextStyle(color: AppTheme.textMuted),
+                    style: TextStyle(color: AppTheme.textMutedColor(sheetCtx)),
                   ),
                 ),
               )
@@ -312,10 +312,10 @@ class _DomesticWorkersScreenState extends State<DomesticWorkersScreen> {
                 children: [
                   Text(
                     s.tr('register_worker'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(ctx),
                     ),
                   ),
                   const SizedBox(height: 12),

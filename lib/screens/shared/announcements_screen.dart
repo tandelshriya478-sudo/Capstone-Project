@@ -80,23 +80,23 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                               children: [
                                 StatusBadge(
                                   label: s.term(item.category),
-                                  textColor: AppTheme.navyPrimary,
-                                  bgColor: AppTheme.skySoft,
+                                  textColor: AppTheme.accentColor(context),
+                                  bgColor: AppTheme.softSkyColor(context),
                                 ),
                                 const SizedBox(width: 8),
                                 if (item.isPinned)
                                   StatusBadge(
                                     label: s.tr('pinned'),
                                     textColor: AppTheme.warning,
-                                    bgColor: AppTheme.warningSoft,
+                                    bgColor: AppTheme.softWarningColor(context),
                                     icon: Icons.push_pin_rounded,
                                   ),
                                 const Spacer(),
                                 Text(
                                   AppFormatters.relativeTime(item.createdAt, s),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11.5,
-                                    color: AppTheme.textMuted,
+                                    color: AppTheme.textMutedColor(context),
                                   ),
                                 ),
                               ],
@@ -104,10 +104,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                             const SizedBox(height: 10),
                             Text(
                               s.dummy('${item.id}.title', item.title),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
-                                color: AppTheme.navyPrimary,
+                                color: AppTheme.headingColor(context),
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -115,24 +115,24 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                               s.dummy('${item.id}.msg', item.message),
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13.5,
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.textSecondaryColor(context),
                                 height: 1.4,
                               ),
                             ),
                             const SizedBox(height: 10),
                             Row(
                               children: [
-                                const Icon(Icons.person_outline,
-                                    size: 14, color: AppTheme.textMuted),
+                                Icon(Icons.person_outline,
+                                    size: 14, color: AppTheme.textMutedColor(context)),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
                                     '${s.term(item.authorName)} • ${s.term(item.audience)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: AppTheme.textMuted,
+                                      color: AppTheme.textMutedColor(context),
                                     ),
                                   ),
                                 ),
@@ -174,7 +174,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => Padding(
+      builder: (sheetCtx) => Padding(
         padding: const EdgeInsets.all(22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -184,39 +184,40 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               children: [
                 StatusBadge(
                   label: s.term(item.category),
-                  textColor: AppTheme.navyPrimary,
-                  bgColor: AppTheme.skySoft,
+                  textColor: AppTheme.accentColor(sheetCtx),
+                  bgColor: AppTheme.softSkyColor(sheetCtx),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   AppFormatters.shortDate(item.createdAt),
-                  style: const TextStyle(color: AppTheme.textMuted, fontSize: 12.5),
+                  style: TextStyle(
+                      color: AppTheme.textMutedColor(sheetCtx), fontSize: 12.5),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             Text(
               s.dummy('${item.id}.title', item.title),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.navyPrimary,
+                color: AppTheme.headingColor(sheetCtx),
               ),
             ),
             const SizedBox(height: 10),
             Text(
               s.dummy('${item.id}.msg', item.message),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14.5,
-                color: AppTheme.textPrimary,
+                color: AppTheme.textPrimaryColor(sheetCtx),
                 height: 1.5,
               ),
             ),
             const SizedBox(height: 16),
             Text(
               '${s.tr('posted_by')} ${s.term(item.authorName)} • ${s.tr('audience')}: ${s.term(item.audience)}',
-              style:
-                  const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+              style: TextStyle(
+                  fontSize: 12.5, color: AppTheme.textSecondaryColor(sheetCtx)),
             ),
             const SizedBox(height: 18),
             ElevatedButton(
@@ -292,10 +293,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                     existing == null
                         ? s.tr('create_announcement')
                         : s.tr('edit_announcement'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(ctx),
                     ),
                   ),
                   const SizedBox(height: 14),

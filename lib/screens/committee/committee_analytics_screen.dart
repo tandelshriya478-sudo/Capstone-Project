@@ -30,7 +30,7 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
                 value: '$total',
                 subtitle: s.tr('active_historical'),
                 icon: Icons.assessment_rounded,
-                accentColor: AppTheme.navyPrimary,
+                accentColor: AppTheme.accentColor(context),
               ),
             ),
             const SizedBox(width: 12),
@@ -52,17 +52,17 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
             children: [
               Text(
                 s.tr('monthly_trend_title'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.navyPrimary,
+                  color: AppTheme.headingColor(context),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 s.tr('monthly_trend_sub'),
-                style:
-                    const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+                style: TextStyle(
+                    fontSize: 12.5, color: AppTheme.textSecondaryColor(context)),
               ),
               const SizedBox(height: 16),
               const MonthlyComplaintTrendChart(
@@ -78,17 +78,17 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
             children: [
               Text(
                 s.tr('priority_breakdown'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.navyPrimary,
+                  color: AppTheme.headingColor(context),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 s.tr('priority_breakdown_sub'),
-                style:
-                    const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+                style: TextStyle(
+                    fontSize: 12.5, color: AppTheme.textSecondaryColor(context)),
               ),
               const SizedBox(height: 16),
               PriorityDistributionChart(counts: byPriority),
@@ -102,10 +102,10 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
             children: [
               Text(
                 s.tr('complaints_by_category'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.navyPrimary,
+                  color: AppTheme.headingColor(context),
                 ),
               ),
               const SizedBox(height: 12),
@@ -122,18 +122,18 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
                         children: [
                           Text(
                             s.categoryLabel(cat),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: AppTheme.textPrimary,
+                              color: AppTheme.textPrimaryColor(context),
                             ),
                           ),
                           Text(
                             '$count',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.navyPrimary,
+                              color: AppTheme.headingColor(context),
                             ),
                           ),
                         ],
@@ -144,7 +144,7 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
                         child: LinearProgressIndicator(
                           value: ratio,
                           minHeight: 8,
-                          backgroundColor: AppTheme.scaffoldBg,
+                          backgroundColor: AppTheme.elevatedColor(context),
                           color: AppTheme.skySecondary,
                         ),
                       ),
@@ -157,12 +157,13 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         AppCard(
-          color: AppTheme.skySoft.withValues(alpha: 0.55),
+          color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
           borderColor: AppTheme.skyLight.withValues(alpha: 0.6),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.auto_awesome_rounded, color: AppTheme.navyPrimary),
+              Icon(Icons.auto_awesome_rounded,
+                  color: AppTheme.accentColor(context)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -170,17 +171,17 @@ class CommitteeAnalyticsScreen extends StatelessWidget {
                   children: [
                     Text(
                       s.tr('ai_insight_title'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.navyPrimary,
+                        color: AppTheme.headingColor(context),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       s.tr('ai_insight_body'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.8,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryColor(context),
                         height: 1.4,
                       ),
                     ),

@@ -30,11 +30,18 @@ class _SocietyAiAppState extends State<SocietyAiApp> {
   Widget build(BuildContext context) {
     return StateScope(
       state: _societyState,
-      child: MaterialApp(
-        title: AppConstants.appName,
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        home: const SplashScreen(),
+      child: AnimatedBuilder(
+        animation: _societyState,
+        builder: (context, _) {
+          return MaterialApp(
+            title: AppConstants.appName,
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: _societyState.themeMode,
+            home: const SplashScreen(),
+          );
+        },
       ),
     );
   }

@@ -71,18 +71,18 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 Text(
                   s.tr('welcome_back'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.navyPrimary,
+                    color: AppTheme.headingColor(context),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   s.tr('login_subtitle'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.textSecondaryColor(context),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -93,10 +93,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       Text(
                         s.tr('login_as'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.navyPrimary,
+                          color: AppTheme.headingColor(context),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -121,12 +121,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                   decoration: BoxDecoration(
                                     color: selected
                                         ? AppTheme.navyPrimary
-                                        : AppTheme.scaffoldBg,
+                                        : AppTheme.elevatedColor(context),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: selected
-                                          ? AppTheme.navyPrimary
-                                          : AppTheme.borderLight,
+                                          ? (AppTheme.isDark(context)
+                                              ? AppTheme.skySecondary
+                                              : AppTheme.navyPrimary)
+                                          : AppTheme.borderColor(context),
                                     ),
                                   ),
                                   child: Column(
@@ -137,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             : Icons.admin_panel_settings_rounded,
                                         color: selected
                                             ? AppTheme.skyLight
-                                            : AppTheme.textSecondary,
+                                            : AppTheme.textSecondaryColor(context),
                                       ),
                                       const SizedBox(height: 6),
                                       Text(
@@ -148,7 +150,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           fontWeight: FontWeight.w700,
                                           color: selected
                                               ? Colors.white
-                                              : AppTheme.textPrimary,
+                                              : AppTheme.textPrimaryColor(context),
                                         ),
                                       ),
                                     ],
@@ -220,7 +222,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 18),
                 AppCard(
-                  color: AppTheme.skySoft.withValues(alpha: 0.55),
+                  color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
                   borderColor: AppTheme.skyLight.withValues(alpha: 0.5),
                   padding: const EdgeInsets.all(14),
                   child: Column(
@@ -228,14 +230,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.bolt_rounded,
-                              color: AppTheme.navyPrimary, size: 18),
+                          Icon(Icons.bolt_rounded,
+                              color: AppTheme.accentColor(context), size: 18),
                           const SizedBox(width: 6),
                           Text(
                             s.tr('quick_demo_autofill'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.navyPrimary,
+                              color: AppTheme.headingColor(context),
                               fontSize: 13.5,
                             ),
                           ),
@@ -271,7 +273,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Text(
                       '${s.tr('no_account')} ',
-                      style: const TextStyle(color: AppTheme.textSecondary),
+                      style: TextStyle(
+                          color: AppTheme.textSecondaryColor(context)),
                     ),
                     TextButton(
                       onPressed: () {

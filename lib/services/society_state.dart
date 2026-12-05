@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show ChangeNotifier, ThemeMode;
 
 import '../core/constants/app_constants.dart';
 import '../core/localization/app_strings.dart';
@@ -24,6 +24,7 @@ import 'ai_service.dart';
 class SocietyState extends ChangeNotifier {
   UserModel? _currentUser;
   AppLanguage _selectedLanguage = AppLanguage.english;
+  ThemeMode _themeMode = ThemeMode.light;
 
   late List<AnnouncementModel> _announcements;
   late List<SocietyDocumentModel> _documents;
@@ -61,6 +62,20 @@ class SocietyState extends ChangeNotifier {
   bool get isCommittee => _currentUser?.role == UserRole.committee;
   AppLanguage get selectedLanguage => _selectedLanguage;
   AppStrings get strings => AppStrings(_selectedLanguage);
+  ThemeMode get themeMode => _themeMode;
+  bool get isDarkMode => _themeMode == ThemeMode.dark;
+
+  void toggleDarkMode() {
+    _themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
+    notifyListeners();
+  }
+
+  void setDarkMode(bool enabled) {
+    final next = enabled ? ThemeMode.dark : ThemeMode.light;
+    if (_themeMode == next) return;
+    _themeMode = next;
+    notifyListeners();
+  }
 
   void setLanguage(AppLanguage language) {
     if (_selectedLanguage == language) return;

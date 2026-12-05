@@ -99,19 +99,19 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          color: AppTheme.skySoft.withValues(alpha: 0.65),
+          color: AppTheme.softSkyColor(context).withValues(alpha: 0.7),
           child: Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded,
-                  color: AppTheme.navyPrimary, size: 18),
+              Icon(Icons.auto_awesome_rounded,
+                  color: AppTheme.accentColor(context), size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   s.tr('ai_banner_note'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.navyPrimary,
+                    color: AppTheme.headingColor(context),
                   ),
                 ),
               ),
@@ -145,7 +145,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   promptText,
                   style: const TextStyle(fontSize: 12),
                 ),
-                backgroundColor: Colors.white,
+                backgroundColor: AppTheme.cardColor(context),
                 onPressed: () => _sendMessage(promptText),
               );
             },
@@ -168,7 +168,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   ),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: msg.isUser ? AppTheme.navyPrimary : Colors.white,
+                    color: msg.isUser
+                        ? AppTheme.navyPrimary
+                        : AppTheme.cardColor(context),
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(16),
                       topRight: const Radius.circular(16),
@@ -177,7 +179,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     ),
                     border: msg.isUser
                         ? null
-                        : Border.all(color: AppTheme.borderLight),
+                        : Border.all(color: AppTheme.borderColor(context)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,7 +207,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       Text(
                         msg.text,
                         style: TextStyle(
-                          color: msg.isUser ? Colors.white : AppTheme.textPrimary,
+                          color: msg.isUser
+                              ? Colors.white
+                              : AppTheme.textPrimaryColor(context),
                           fontSize: 13.8,
                           height: 1.42,
                         ),
@@ -235,9 +239,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         ),
         Container(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: AppTheme.borderLight)),
+          decoration: BoxDecoration(
+            color: AppTheme.cardColor(context),
+            border: Border(
+              top: BorderSide(color: AppTheme.borderColor(context)),
+            ),
           ),
           child: Row(
             children: [

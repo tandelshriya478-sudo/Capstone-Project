@@ -79,18 +79,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
               children: [
                 Text(
                   s.tr('join_society'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.navyPrimary,
+                    color: AppTheme.headingColor(context),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   s.tr('register_subtitle'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.textSecondaryColor(context),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -100,10 +100,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     children: [
                       Text(
                         s.tr('select_role'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.navyPrimary,
+                          color: AppTheme.headingColor(context),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -243,7 +243,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     Text(
                       '${s.tr('already_registered')} ',
-                      style: const TextStyle(color: AppTheme.textSecondary),
+                      style: TextStyle(
+                          color: AppTheme.textSecondaryColor(context)),
                     ),
                     TextButton(
                       onPressed: () {

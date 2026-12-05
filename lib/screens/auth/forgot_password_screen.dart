@@ -44,8 +44,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     children: [
                       Container(
                         padding: const EdgeInsets.all(16),
-                        decoration: const BoxDecoration(
-                          color: AppTheme.successSoft,
+                        decoration: BoxDecoration(
+                          color: AppTheme.softSuccessColor(context),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -57,19 +57,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       const SizedBox(height: 16),
                       Text(
                         s.tr('reset_sent_title'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.navyPrimary,
+                          color: AppTheme.headingColor(context),
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         '${s.tr('reset_sent_msg')} ${_emailCtrl.text.trim()}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.textSecondaryColor(context),
                         ),
                       ),
                       const SizedBox(height: 22),
@@ -87,18 +87,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       children: [
                         Text(
                           s.tr('forgot_title'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
-                            color: AppTheme.navyPrimary,
+                            color: AppTheme.headingColor(context),
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           s.tr('forgot_subtitle'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
-                            color: AppTheme.textSecondary,
+                            color: AppTheme.textSecondaryColor(context),
                           ),
                         ),
                         const SizedBox(height: 18),

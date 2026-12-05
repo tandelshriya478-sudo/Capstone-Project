@@ -43,7 +43,7 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(16),
-            color: Colors.white,
+            color: AppTheme.cardColor(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -110,15 +110,15 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                               children: [
                                 StatusBadge(
                                   label: s.docTypeLabel(match.document.type),
-                                  textColor: AppTheme.navyPrimary,
-                                  bgColor: AppTheme.skySoft,
+                                  textColor: AppTheme.accentColor(context),
+                                  bgColor: AppTheme.softSkyColor(context),
                                 ),
                                 const Spacer(),
                                 if (_query.trim().isNotEmpty)
                                   StatusBadge(
                                     label: '$pct% ${s.tr('ai_match')}',
                                     textColor: AppTheme.success,
-                                    bgColor: AppTheme.successSoft,
+                                    bgColor: AppTheme.softSuccessColor(context),
                                     icon: Icons.auto_awesome_rounded,
                                   ),
                               ],
@@ -127,10 +127,10 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                             Text(
                               s.dummy('${match.document.id}.title',
                                   match.document.title),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: AppTheme.navyPrimary,
+                                color: AppTheme.headingColor(context),
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -138,7 +138,7 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                               width: double.infinity,
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: AppTheme.scaffoldBg,
+                                color: AppTheme.elevatedColor(context),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -146,9 +146,9 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                                     ? s.dummy('${match.document.id}.sum',
                                         match.matchedSnippet)
                                     : match.matchedSnippet,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.8,
-                                  color: AppTheme.textSecondary,
+                                  color: AppTheme.textSecondaryColor(context),
                                   height: 1.4,
                                 ),
                               ),
@@ -163,7 +163,7 @@ class _AiDocumentSearchScreenState extends State<AiDocumentSearchScreen> {
                                       (k) => StatusBadge(
                                         label: '#$k',
                                         textColor: AppTheme.skySecondary,
-                                        bgColor: AppTheme.infoSoft,
+                                        bgColor: AppTheme.softInfoColor(context),
                                       ),
                                     )
                                     .toList(),

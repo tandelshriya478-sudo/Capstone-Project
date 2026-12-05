@@ -13,15 +13,17 @@ class MonthlyComplaintTrendChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = StateScope.of(context).strings;
+    final isDark = AppTheme.isDark(context);
+    final raisedColor = isDark ? AppTheme.skyLight : AppTheme.navyPrimary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            _legendDot(AppTheme.navyPrimary, s.tr('raised')),
+            _legendDot(context, raisedColor, s.tr('raised')),
             const SizedBox(width: 16),
-            _legendDot(AppTheme.skySecondary, s.tr('resolved')),
+            _legendDot(context, AppTheme.skySecondary, s.tr('resolved')),
           ],
         ),
         const SizedBox(height: 14),
@@ -29,14 +31,14 @@ class MonthlyComplaintTrendChart extends StatelessWidget {
           height: 190,
           width: double.infinity,
           child: CustomPaint(
-            painter: _TrendChartPainter(monthlyData),
+            painter: _TrendChartPainter(monthlyData, isDark: isDark),
           ),
         ),
       ],
     );
   }
 
-  Widget _legendDot(Color color, String label) {
+  Widget _legendDot(BuildContext context, Color color, String label) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -49,10 +51,10 @@ class MonthlyComplaintTrendChart extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: AppTheme.textSecondary,
+            color: AppTheme.textSecondaryColor(context),
           ),
         ),
       ],
@@ -62,7 +64,8 @@ class MonthlyComplaintTrendChart extends StatelessWidget {
 
 class _TrendChartPainter extends CustomPainter {
   final List<Map<String, dynamic>> data;
-  _TrendChartPainter(this.data);
+  final bool isDark;
+  _TrendChartPainter(this.data, {required this.isDark});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -82,10 +85,13 @@ class _TrendChartPainter extends CustomPainter {
     final step = ((maxVal / 4).ceil() * 4).clamp(8, 100);
 
     final gridPaint = Paint()
-      ..color = AppTheme.borderLight
+      ..color = isDark ? AppTheme.darkBorder : AppTheme.borderLight
       ..strokeWidth = 1;
 
-    const labelStyle = TextStyle(color: AppTheme.textMuted, fontSize: 10.5);
+    final labelStyle = TextStyle(
+      color: isDark ? AppTheme.darkTextMuted : AppTheme.textMuted,
+      fontSize: 10.5,
+    );
 
     for (int i = 0; i <= 4; i++) {
       final y = topPad + chartH - (chartH * i / 4);
@@ -99,7 +105,8 @@ class _TrendChartPainter extends CustomPainter {
 
     final groupWidth = chartW / data.length;
     final barWidth = (groupWidth * 0.28).clamp(8.0, 18.0);
-    final raisedPaint = Paint()..color = AppTheme.navyPrimary;
+    final raisedPaint = Paint()
+      ..color = isDark ? AppTheme.skyLight : AppTheme.navyPrimary;
     final resolvedPaint = Paint()..color = AppTheme.skySecondary;
 
     for (int i = 0; i < data.length; i++) {
@@ -131,8 +138,8 @@ class _TrendChartPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: month,
-          style: const TextStyle(
-            color: AppTheme.textSecondary,
+          style: TextStyle(
+            color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
             fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
@@ -146,7 +153,7 @@ class _TrendChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TrendChartPainter oldDelegate) =>
-      oldDelegate.data != data;
+      oldDelegate.data != data || oldDelegate.isDark != isDark;
 }
 
 class PriorityDistributionChart extends StatelessWidget {
@@ -175,15 +182,16 @@ class PriorityDistributionChart extends StatelessWidget {
                 children: [
                   Text(
                     '$total',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.navyPrimary,
+                      color: AppTheme.headingColor(context),
                     ),
                   ),
                   Text(
                     s.tr('total_label'),
-                    style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                    style: TextStyle(
+                        fontSize: 11, color: AppTheme.textMutedColor(context)),
                   ),
                 ],
               ),
@@ -210,19 +218,19 @@ class PriorityDistributionChart extends StatelessWidget {
                     Expanded(
                       child: Text(
                         '${s.priorityLabel(p)} ${s.tr('priority_suffix')}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppTheme.textPrimary,
+                          color: AppTheme.textPrimaryColor(context),
                         ),
                       ),
                     ),
                     Text(
                       '$count ($pct%)',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.navyPrimary,
+                        color: AppTheme.headingColor(context),
                       ),
                     ),
                   ],
