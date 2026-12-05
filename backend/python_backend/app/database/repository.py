@@ -205,17 +205,27 @@ class LocalJsonRepository(InMemoryRepository):
         super().__init__()
         self._path = Path(file_path)
         self._lock = threading.Lock()
+        self._last_mtime_ns: int = -1
         self._load()
 
     def _load(self) -> None:
         if not self._path.is_file():
+            self._last_mtime_ns = -1
             return
         try:
+            mtime = self._path.stat().st_mtime_ns
+            if mtime == self._last_mtime_ns:
+                return
             raw = json.loads(self._path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
                 self._store = raw
+                self._last_mtime_ns = mtime
         except Exception:
-            self._store = {}
+            pass
+
+    def _sync(self) -> None:
+        with self._lock:
+            self._load()
 
     def _save(self) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -224,9 +234,33 @@ class LocalJsonRepository(InMemoryRepository):
             for col, docs in self._store.items()
         }
         self._path.write_text(json.dumps(serialized, indent=2), encoding="utf-8")
+        self._last_mtime_ns = self._path.stat().st_mtime_ns
+
+    def get_doc(self, collection: str, doc_id: str) -> Optional[Dict[str, Any]]:
+        self._sync()
+        return super().get_doc(collection, doc_id)
+
+    def list_by_society(
+        self, collection: str, society_id: str
+    ) -> List[Dict[str, Any]]:
+        self._sync()
+        return super().list_by_society(collection, society_id)
+
+    def list_all(self, collection: str) -> List[Dict[str, Any]]:
+        self._sync()
+        return super().list_all(collection)
+
+    def find_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
+        self._sync()
+        return super().find_user_by_email(email)
+
+    def find_user_by_phone(self, normalized_phone: str) -> Optional[Dict[str, Any]]:
+        self._sync()
+        return super().find_user_by_phone(normalized_phone)
 
     def set_doc(self, collection: str, doc_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
         with self._lock:
+            self._load()
             res = super().set_doc(collection, doc_id, _serialize_doc(data))
             self._save()
             return res
@@ -235,6 +269,7 @@ class LocalJsonRepository(InMemoryRepository):
         self, collection: str, doc_id: str, updates: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
         with self._lock:
+            self._load()
             res = super().update_doc(collection, doc_id, _serialize_doc(updates))
             if res is not None:
                 self._save()
@@ -242,6 +277,7 @@ class LocalJsonRepository(InMemoryRepository):
 
     def delete_doc(self, collection: str, doc_id: str) -> bool:
         with self._lock:
+            self._load()
             deleted = super().delete_doc(collection, doc_id)
             if deleted:
                 self._save()

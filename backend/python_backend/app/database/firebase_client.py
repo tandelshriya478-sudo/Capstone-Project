@@ -31,10 +31,27 @@ class FirebaseService:
         self.bucket = None
         self.enabled: bool = False
         self._test_token_verifier: Optional[Callable[[str], Dict[str, Any]]] = None
-        self._local_jwt_secret: str = (
-            settings.local_jwt_secret or secrets.token_urlsafe(32)
-        )
+        self._local_jwt_secret: str = self._resolve_local_jwt_secret(settings)
         self._initialize()
+
+    @staticmethod
+    def _resolve_local_jwt_secret(settings: Settings) -> str:
+        if settings.local_jwt_secret:
+            return settings.local_jwt_secret
+        if settings.is_production or settings.firebase_backend_mode.strip().lower() == "memory":
+            return secrets.token_urlsafe(32)
+        secret_path = Path(settings.local_db_path).with_name(".local_jwt_secret")
+        if secret_path.is_file():
+            stored = secret_path.read_text(encoding="utf-8").strip()
+            if stored:
+                return stored
+        generated = secrets.token_urlsafe(32)
+        try:
+            secret_path.parent.mkdir(parents=True, exist_ok=True)
+            secret_path.write_text(generated, encoding="utf-8")
+        except Exception:
+            pass
+        return generated
 
     def _has_emulator_or_creds(self) -> bool:
         if self.settings.firebase_service_account_json:

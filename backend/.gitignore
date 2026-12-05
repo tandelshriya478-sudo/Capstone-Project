@@ -29,6 +29,7 @@ ui-debug.log
 # Local dev persistent database (no Firebase account mode)
 .local_db.json
 *.local_db.json
+.local_jwt_secret
 
 # Trained transient cache (models retrain deterministically or load if saved locally)
 *.joblib
