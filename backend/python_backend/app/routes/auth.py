@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Request
 
 from app.database.firebase_client import FirebaseService
 from app.models.schemas import (
+    LocalLoginRequest,
     ProfileUpdateRequest,
     RegisterResidentResponse,
     RegisterSocietyResponse,
@@ -28,7 +29,21 @@ def register_society(
     service: AuthAndMemberService = Depends(_auth_service),
 ) -> RegisterSocietyResponse:
     society, admin, uid = service.register_society(payload)
-    return RegisterSocietyResponse(society=society, admin=admin, firebaseUid=uid)
+    token = service.mint_token_for_user(admin)
+    return RegisterSocietyResponse(
+        society=society,
+        admin=admin,
+        firebaseUid=uid,
+        accessToken=token,
+    )
+
+
+@router.post("/login", response_model=SessionSyncResponse)
+def local_login(
+    payload: LocalLoginRequest,
+    service: AuthAndMemberService = Depends(_auth_service),
+) -> SessionSyncResponse:
+    return service.login_local(payload.identifier, payload.password)
 
 
 @router.post("/register-resident", response_model=RegisterResidentResponse, status_code=201)

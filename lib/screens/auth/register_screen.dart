@@ -46,11 +46,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _verifySocietyCode() {
+  Future<void> _verifySocietyCode() async {
     if (!(_codeFormKey.currentState?.validate() ?? false)) return;
     final matched =
-        StateScope.read(context).findSocietyById(_societyIdCtrl.text);
-    if (matched == null) return;
+        await StateScope.read(context).findSocietyByIdAsync(_societyIdCtrl.text);
+    if (!mounted) return;
+    if (matched == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No registered society found for this Society ID'),
+        ),
+      );
+      return;
+    }
 
     setState(() {
       _matchedSociety = matched;
@@ -65,7 +73,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
   }
 
-  void _submitRegister() {
+  Future<void> _submitRegister() async {
     if (!(_detailsFormKey.currentState?.validate() ?? false)) return;
     final society = _matchedSociety;
     if (society == null) return;
@@ -75,7 +83,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         society.wings.isNotEmpty ? _selectedWing : _wingCtrl.text.trim();
 
     try {
-      final result = state.registerResident(
+      final result = await state.registerResidentAsync(
         name: _nameCtrl.text,
         email: _emailCtrl.text,
         phone: _phoneCtrl.text,
@@ -84,6 +92,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         flatNumber: _flatCtrl.text,
         password: _passwordCtrl.text,
       );
+      if (!mounted) return;
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
@@ -152,11 +161,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   validator: (v) {
                     if (v == null || v.trim().isEmpty) {
                       return 'Society ID is required';
-                    }
-                    final matched =
-                        StateScope.read(context).findSocietyById(v);
-                    if (matched == null) {
-                      return 'No registered society found for this Society ID';
                     }
                     return null;
                   },

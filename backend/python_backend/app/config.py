@@ -14,6 +14,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        populate_by_name=True,
     )
 
     app_name: str = "SocietyAI Backend API"
@@ -40,6 +41,8 @@ class Settings(BaseSettings):
     firebase_project_id: str | None = Field(
         default=None, alias="FIREBASE_PROJECT_ID"
     )
+    local_db_path: str = Field(default=".local_db.json", alias="LOCAL_DB_PATH")
+    local_jwt_secret: str | None = Field(default=None, alias="LOCAL_JWT_SECRET")
 
     max_attachment_mb: int = Field(default=5, alias="MAX_ATTACHMENT_MB")
     max_document_mb: int = Field(default=15, alias="MAX_DOCUMENT_MB")

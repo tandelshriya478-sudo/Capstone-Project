@@ -4,7 +4,6 @@ import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/complaint_model.dart';
-import '../../services/ai_service.dart';
 import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -366,8 +365,9 @@ class _ResidentComplaintsScreenState extends State<ResidentComplaintsScreen> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        final pred = AiService.predictComplaintMetadata(
+                      onPressed: () async {
+                        final pred = await StateScope.read(context)
+                            .classifyComplaintRemote(
                           titleCtrl.text,
                           descCtrl.text,
                         );

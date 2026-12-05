@@ -77,19 +77,19 @@ class ApiClient {
     );
   }
 
+  static const Duration _timeout = Duration(seconds: 4);
+
   Future<Map<String, dynamic>> getJson(String path, {bool auth = true}) async {
-    final res = await _http.get(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers(auth: auth),
-    );
+    final res = await _http
+        .get(Uri.parse('$baseUrl$path'), headers: _headers(auth: auth))
+        .timeout(_timeout);
     return (_decodeResponse(res) as Map).cast<String, dynamic>();
   }
 
   Future<List<Map<String, dynamic>>> getList(String path, {bool auth = true}) async {
-    final res = await _http.get(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers(auth: auth),
-    );
+    final res = await _http
+        .get(Uri.parse('$baseUrl$path'), headers: _headers(auth: auth))
+        .timeout(_timeout);
     final data = _decodeResponse(res);
     if (data is! List) return const [];
     return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
@@ -100,11 +100,13 @@ class ApiClient {
     Map<String, dynamic> body, {
     bool auth = true,
   }) async {
-    final res = await _http.post(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers(auth: auth),
-      body: jsonEncode(body),
-    );
+    final res = await _http
+        .post(
+          Uri.parse('$baseUrl$path'),
+          headers: _headers(auth: auth),
+          body: jsonEncode(body),
+        )
+        .timeout(_timeout);
     final decoded = _decodeResponse(res);
     if (decoded is Map) return decoded.cast<String, dynamic>();
     return <String, dynamic>{};
@@ -115,11 +117,13 @@ class ApiClient {
     Map<String, dynamic> body, {
     bool auth = true,
   }) async {
-    final res = await _http.post(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers(auth: auth),
-      body: jsonEncode(body),
-    );
+    final res = await _http
+        .post(
+          Uri.parse('$baseUrl$path'),
+          headers: _headers(auth: auth),
+          body: jsonEncode(body),
+        )
+        .timeout(_timeout);
     final decoded = _decodeResponse(res);
     if (decoded is! List) return const [];
     return decoded.map((e) => (e as Map).cast<String, dynamic>()).toList();
@@ -130,27 +134,35 @@ class ApiClient {
     Map<String, dynamic> body, {
     bool auth = true,
   }) async {
-    final res = await _http.patch(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers(auth: auth),
-      body: jsonEncode(body),
-    );
+    final res = await _http
+        .patch(
+          Uri.parse('$baseUrl$path'),
+          headers: _headers(auth: auth),
+          body: jsonEncode(body),
+        )
+        .timeout(_timeout);
     final decoded = _decodeResponse(res);
     if (decoded is Map) return decoded.cast<String, dynamic>();
     return <String, dynamic>{};
   }
 
   Future<void> delete(String path, {bool auth = true}) async {
-    final res = await _http.delete(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers(auth: auth),
-    );
+    final res = await _http
+        .delete(Uri.parse('$baseUrl$path'), headers: _headers(auth: auth))
+        .timeout(_timeout);
     _decodeResponse(res);
   }
 
-  // -------------------- HEALTH & AUTH --------------------
+  // -------------------- HEALTH, AUTH & MEMBERS --------------------
 
   Future<Map<String, dynamic>> checkHealth() => getJson('/health', auth: false);
+
+  Future<Map<String, dynamic>> lookupSocietyPublic(String societyId) =>
+      getJson('/api/v1/societies/${Uri.encodeComponent(societyId.trim().toUpperCase())}/public',
+          auth: false);
+
+  Future<Map<String, dynamic>> getCurrentSociety() =>
+      getJson('/api/v1/societies/current');
 
   Future<Map<String, dynamic>> registerSociety(Map<String, dynamic> payload) =>
       postJson(AppConstants.apiAuthRegisterSociety, payload, auth: false);
@@ -158,11 +170,38 @@ class ApiClient {
   Future<Map<String, dynamic>> registerResident(Map<String, dynamic> payload) =>
       postJson(AppConstants.apiAuthRegisterResident, payload, auth: false);
 
+  Future<Map<String, dynamic>> loginLocal({
+    required String identifier,
+    required String password,
+  }) =>
+      postJson(
+        '/api/v1/auth/login',
+        {'identifier': identifier, 'password': password},
+        auth: false,
+      );
+
   Future<Map<String, dynamic>> sessionSync() =>
       postJson(AppConstants.apiAuthSessionSync, const {});
 
+  Future<List<Map<String, dynamic>>> listResidents() =>
+      getList('/api/v1/members/residents');
+
   Future<Map<String, dynamic>> reviewResident(String userId, bool approve) =>
       postJson('/api/v1/members/residents/$userId/review', {'approve': approve});
+
+  Future<List<Map<String, dynamic>>> listCommittee() =>
+      getList('/api/v1/members/committee');
+
+  Future<Map<String, dynamic>> addCommitteeMember(Map<String, dynamic> payload) =>
+      postJson('/api/v1/members/committee', payload);
+
+  Future<Map<String, dynamic>> promoteResident(
+          String residentId, Map<String, dynamic> payload) =>
+      postJson('/api/v1/members/committee/promote/$residentId', payload);
+
+  Future<Map<String, dynamic>> updateCommitteePermissions(
+          String memberId, Map<String, dynamic> payload) =>
+      patchJson('/api/v1/members/committee/$memberId/permissions', payload);
 
   // -------------------- DOMAIN COLLECTIONS --------------------
 
@@ -171,6 +210,22 @@ class ApiClient {
 
   Future<Map<String, dynamic>> createAnnouncement(Map<String, dynamic> payload) =>
       postJson(AppConstants.apiAnnouncements, payload);
+
+  Future<Map<String, dynamic>> updateAnnouncement(
+          String id, Map<String, dynamic> payload) =>
+      patchJson('${AppConstants.apiAnnouncements}/$id', payload);
+
+  Future<void> deleteAnnouncement(String id) =>
+      delete('${AppConstants.apiAnnouncements}/$id');
+
+  Future<List<Map<String, dynamic>>> listDocuments() =>
+      getList(AppConstants.apiDocuments);
+
+  Future<Map<String, dynamic>> createDocument(Map<String, dynamic> payload) =>
+      postJson(AppConstants.apiDocuments, payload);
+
+  Future<void> deleteDocument(String id) =>
+      delete('${AppConstants.apiDocuments}/$id');
 
   Future<List<Map<String, dynamic>>> listComplaints() =>
       getList(AppConstants.apiComplaints);
@@ -187,6 +242,70 @@ class ApiClient {
 
   Future<Map<String, dynamic>> payMaintenanceDue(String dueId) =>
       postJson('${AppConstants.apiBillingMaintenance}/$dueId/pay', const {});
+
+  Future<Map<String, dynamic>> toggleMaintenanceDue(String dueId) =>
+      patchJson('${AppConstants.apiBillingMaintenance}/$dueId/toggle', const {});
+
+  Future<List<Map<String, dynamic>>> listTransactions() =>
+      getList(AppConstants.apiBillingTransactions);
+
+  Future<Map<String, dynamic>> addTransaction(Map<String, dynamic> payload) =>
+      postJson(AppConstants.apiBillingTransactions, payload);
+
+  Future<List<Map<String, dynamic>>> listParkingSlots() =>
+      getList('/api/v1/services/parking');
+
+  Future<Map<String, dynamic>> createParkingSlot(Map<String, dynamic> payload) =>
+      postJson('/api/v1/services/parking', payload);
+
+  Future<Map<String, dynamic>> allocateParkingSlot(
+          String slotId, Map<String, dynamic> payload) =>
+      patchJson('/api/v1/services/parking/$slotId/allocate', payload);
+
+  Future<List<Map<String, dynamic>>> listWorkers() =>
+      getList('/api/v1/services/workers');
+
+  Future<Map<String, dynamic>> registerWorker(Map<String, dynamic> payload) =>
+      postJson('/api/v1/services/workers', payload);
+
+  Future<Map<String, dynamic>> verifyWorker(String workerId) =>
+      patchJson('/api/v1/services/workers/$workerId/verify', const {});
+
+  Future<Map<String, dynamic>> checkinWorker(String workerId) =>
+      postJson('/api/v1/services/workers/$workerId/attendance', const {});
+
+  Future<void> deleteWorker(String workerId) =>
+      delete('/api/v1/services/workers/$workerId');
+
+  Future<List<Map<String, dynamic>>> listProperties() =>
+      getList('/api/v1/services/properties');
+
+  Future<Map<String, dynamic>> createProperty(Map<String, dynamic> payload) =>
+      postJson('/api/v1/services/properties', payload);
+
+  Future<Map<String, dynamic>> togglePropertyApproval(String id) =>
+      patchJson('/api/v1/services/properties/$id/approve', const {});
+
+  Future<Map<String, dynamic>> togglePropertyAvailability(String id) =>
+      patchJson('/api/v1/services/properties/$id/availability', const {});
+
+  Future<void> deleteProperty(String id) =>
+      delete('/api/v1/services/properties/$id');
+
+  Future<List<Map<String, dynamic>>> listStaff() =>
+      getList('/api/v1/services/staff');
+
+  Future<Map<String, dynamic>> addStaff(Map<String, dynamic> payload) =>
+      postJson('/api/v1/services/staff', payload);
+
+  Future<Map<String, dynamic>> toggleStaffDuty(String id) =>
+      patchJson('/api/v1/services/staff/$id/duty', const {});
+
+  Future<void> deleteStaff(String id) =>
+      delete('/api/v1/services/staff/$id');
+
+  Future<List<Map<String, dynamic>>> listEmergencyContacts() =>
+      getList('/api/v1/services/emergency-contacts');
 
   Future<List<Map<String, dynamic>>> listElectricityBills() =>
       getList(AppConstants.apiBillingElectricity);

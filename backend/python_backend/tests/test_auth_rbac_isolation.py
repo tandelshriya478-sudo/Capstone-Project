@@ -190,3 +190,63 @@ def test_strict_multi_society_data_isolation(client):
         ).status_code
         == 403
     )
+
+
+def test_local_jwt_login_and_json_persistence(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.config import Settings
+    from app.main import create_app
+
+    db_file = tmp_path / "local_db.json"
+    cfg = Settings(
+        app_env="development",
+        firebase_backend_mode="auto",
+        local_db_path=str(db_file),
+        local_jwt_secret="unit-test-local-secret-value-at-least-32-bytes",
+    )
+    app1 = create_app(cfg)
+    with TestClient(app1) as c1:
+        reg = c1.post(
+            "/api/v1/auth/register-society",
+            json={
+                "societyName": "Sunrise CHS",
+                "adminName": "Meera Nair",
+                "adminEmail": "meera@example.com",
+                "adminPhone": "9812340001",
+                "password": "Password@123",
+            },
+        )
+        assert reg.status_code == 201
+        token = reg.json()["accessToken"]
+        assert token
+        c1.post(
+            "/api/v1/announcements",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"title": "Persisted Notice", "message": "Saved to local JSON DB"},
+        )
+
+    # Restart app pointing to the same JSON file -> login works & data persists
+    app2 = create_app(cfg)
+    with TestClient(app2) as c2:
+        bad = c2.post(
+            "/api/v1/auth/login",
+            json={"identifier": "meera@example.com", "password": "WrongPassword"},
+        )
+        assert bad.status_code == 200
+        assert bad.json()["status"] == "invalidCredentials"
+        assert bad.json()["accessToken"] is None
+
+        good = c2.post(
+            "/api/v1/auth/login",
+            json={"identifier": "9812340001", "password": "Password@123"},
+        )
+        assert good.status_code == 200
+        data = good.json()
+        assert data["status"] == "authenticated"
+        assert data["accessToken"]
+        anns = c2.get(
+            "/api/v1/announcements",
+            headers={"Authorization": f"Bearer {data['accessToken']}"},
+        )
+        assert anns.status_code == 200
+        assert anns.json()[0]["title"] == "Persisted Notice"

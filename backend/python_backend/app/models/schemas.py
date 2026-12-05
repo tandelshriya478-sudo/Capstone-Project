@@ -160,6 +160,7 @@ class RegisterSocietyResponse(BaseModel):
     admin: UserOut
     firebaseUid: str
     customToken: Optional[str] = None
+    accessToken: Optional[str] = None
 
 
 class RegisterResidentResponse(BaseModel):
@@ -169,10 +170,16 @@ class RegisterResidentResponse(BaseModel):
     message: str
 
 
+class LocalLoginRequest(BaseModel):
+    identifier: str = Field(..., min_length=3, max_length=150)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
 class SessionSyncResponse(BaseModel):
     status: str  # authenticated | pendingApproval | rejected
-    user: UserOut
-    society: SocietyOut
+    user: Optional[UserOut] = None
+    society: Optional[SocietyOut] = None
+    accessToken: Optional[str] = None
     message: Optional[str] = None
 
 

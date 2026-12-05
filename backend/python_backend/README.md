@@ -99,14 +99,15 @@ Required packages (`requirements.txt`):
 
 ---
 
-## 4. Running the FastAPI Backend Locally
+## 4. Running the FastAPI Backend Locally (With or Without Firebase)
 
 From `backend/python_backend/`:
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
+- **No Firebase account yet?** Leave `.env` unset (`FIREBASE_BACKEND_MODE=auto` in development): FastAPI automatically uses salted PBKDF2 passwords + HS256 JWT tokens (`/api/v1/auth/login`) and persists societies, users, complaints, notices, bills, and chat to `backend/python_backend/.local_db.json` (git-ignored).
 - Interactive Swagger / OpenAPI docs: `http://127.0.0.1:8000/docs`
 - Health endpoint: `http://127.0.0.1:8000/health`
 

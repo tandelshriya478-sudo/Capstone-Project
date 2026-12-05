@@ -10,6 +10,76 @@ import 'package:society_management_app/services/api_client.dart';
 import 'package:society_management_app/services/society_state.dart';
 
 void main() {
+  test('SocietyState connects end-to-end with FastAPI local JWT auth & data hydration', () async {
+    final mockHttp = MockClient((request) async {
+      final path = request.url.path;
+      if (path == '/api/v1/auth/login') {
+        return http.Response(
+          jsonEncode({
+            'status': 'authenticated',
+            'accessToken': 'local-jwt-token',
+            'society': {
+              'id': 'SRS001',
+              'name': 'Sunrise CHS',
+              'wings': ['Wing A'],
+              'createdByUserId': 'u1',
+              'createdAt': '2026-12-05T10:00:00Z',
+            },
+            'user': {
+              'id': 'u1',
+              'societyId': 'SRS001',
+              'name': 'Meera Nair',
+              'email': 'meera@example.com',
+              'phone': '9812340001',
+              'flatNumber': 'Office',
+              'wing': 'Wing A',
+              'role': 'committee',
+              'approvalStatus': 'approved',
+              'isSocietyAdmin': true,
+              'canVerifyResidents': true,
+              'canManageCommittee': true,
+            },
+          }),
+          200,
+        );
+      }
+      if (path == AppConstants.apiAnnouncements) {
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'ann_1',
+              'title': 'Live FastAPI Announcement',
+              'message': 'Synced without Firebase',
+              'category': 'General',
+              'authorName': 'Meera Nair',
+              'createdAt': '2026-12-05T10:00:00Z',
+              'isPinned': true,
+              'audience': 'All Residents',
+            }
+          ]),
+          200,
+        );
+      }
+      if (path.endsWith('/summary')) {
+        return http.Response(jsonEncode({'societyId': 'SRS001'}), 200);
+      }
+      return http.Response(jsonEncode([]), 200);
+    });
+
+    final api = ApiClient(baseUrl: 'http://127.0.0.1:8000', httpClient: mockHttp);
+    final state = SocietyState(apiClient: api);
+    final outcome = await state.loginWithCredentialsAsync(
+      identifier: 'meera@example.com',
+      password: 'Password@123',
+    );
+    expect(outcome.isAuthenticated, isTrue);
+    expect(state.isRemoteSession, isTrue);
+    expect(state.currentSociety?.id, 'SRS001');
+    expect(state.announcements.length, 1);
+    expect(state.announcements.first.title, 'Live FastAPI Announcement');
+    state.dispose();
+  });
+
   test('ApiClient sends Bearer Firebase ID token and parses FastAPI responses', () async {
     String? capturedAuthHeader;
     final mockHttp = MockClient((request) async {
@@ -63,6 +133,9 @@ void main() {
           jsonEncode({'societyId': 'AHCHS001', 'complaints': {'total': 3}}),
           200,
         );
+      }
+      if (request.url.path.startsWith('/api/v1/')) {
+        return http.Response(jsonEncode([]), 200);
       }
       return http.Response('{}', 404);
     });

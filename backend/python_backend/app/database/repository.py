@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
+import threading
 from copy import deepcopy
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.database.firebase_client import FirebaseService
@@ -195,7 +198,60 @@ class InMemoryRepository(BaseRepository):
         return None
 
 
+class LocalJsonRepository(InMemoryRepository):
+    """Persistent JSON-backed multi-society store for local development without Firebase."""
+
+    def __init__(self, file_path: str | Path) -> None:
+        super().__init__()
+        self._path = Path(file_path)
+        self._lock = threading.Lock()
+        self._load()
+
+    def _load(self) -> None:
+        if not self._path.is_file():
+            return
+        try:
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                self._store = raw
+        except Exception:
+            self._store = {}
+
+    def _save(self) -> None:
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        serialized = {
+            col: {k: _serialize_doc(v) for k, v in docs.items()}
+            for col, docs in self._store.items()
+        }
+        self._path.write_text(json.dumps(serialized, indent=2), encoding="utf-8")
+
+    def set_doc(self, collection: str, doc_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
+        with self._lock:
+            res = super().set_doc(collection, doc_id, _serialize_doc(data))
+            self._save()
+            return res
+
+    def update_doc(
+        self, collection: str, doc_id: str, updates: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            res = super().update_doc(collection, doc_id, _serialize_doc(updates))
+            if res is not None:
+                self._save()
+            return res
+
+    def delete_doc(self, collection: str, doc_id: str) -> bool:
+        with self._lock:
+            deleted = super().delete_doc(collection, doc_id)
+            if deleted:
+                self._save()
+            return deleted
+
+
 def build_repository(firebase: FirebaseService) -> BaseRepository:
     if firebase.enabled and firebase.db is not None:
         return FirestoreRepository(firebase)
-    return InMemoryRepository()
+    mode = firebase.settings.firebase_backend_mode.strip().lower()
+    if mode == "memory":
+        return InMemoryRepository()
+    return LocalJsonRepository(firebase.settings.local_db_path)

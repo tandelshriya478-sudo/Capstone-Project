@@ -55,7 +55,7 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
         countText.isEmpty ? null : int.tryParse(countText);
 
     try {
-      final result = StateScope.read(context).registerSociety(
+      final result = await StateScope.read(context).registerSocietyAsync(
         societyName: _societyNameCtrl.text,
         address: _societyAddressCtrl.text,
         buildingCount: buildingCount,

@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import logging
 import os
+import secrets
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 import firebase_admin
+import jwt
 from firebase_admin import auth as fb_auth
 from firebase_admin import credentials, firestore, messaging, storage
 
@@ -17,7 +22,7 @@ logger = logging.getLogger("societyai.firebase")
 
 
 class FirebaseService:
-    """Wrapper around Firebase Admin SDK (Auth, Firestore, Storage, FCM)."""
+    """Wrapper around Firebase Admin SDK with local PBKDF2/JWT dev fallback."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -26,6 +31,9 @@ class FirebaseService:
         self.bucket = None
         self.enabled: bool = False
         self._test_token_verifier: Optional[Callable[[str], Dict[str, Any]]] = None
+        self._local_jwt_secret: str = (
+            settings.local_jwt_secret or secrets.token_urlsafe(32)
+        )
         self._initialize()
 
     def _has_emulator_or_creds(self) -> bool:
@@ -99,11 +107,46 @@ class FirebaseService:
         """Used only in automated tests to verify signed test tokens cleanly."""
         self._test_token_verifier = verifier
 
+    @staticmethod
+    def hash_password(password: str, salt: Optional[str] = None) -> tuple[str, str]:
+        actual_salt = salt or secrets.token_hex(16)
+        dk = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            actual_salt.encode("utf-8"),
+            100_000,
+        )
+        return actual_salt, dk.hex()
+
+    @staticmethod
+    def verify_password(password: str, salt: str, expected_hash: str) -> bool:
+        _, actual = FirebaseService.hash_password(password, salt)
+        return hmac.compare_digest(actual, expected_hash)
+
+    def create_local_token(self, uid: str, claims: Dict[str, Any]) -> str:
+        if self.enabled or self.settings.is_production:
+            raise RuntimeError("Local dev tokens are disabled in Firebase/production mode.")
+        now = datetime.now(timezone.utc)
+        payload = {
+            "sub": uid,
+            "uid": uid,
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(hours=24)).timestamp()),
+            **claims,
+        }
+        return jwt.encode(payload, self._local_jwt_secret, algorithm="HS256")
+
     def verify_id_token(self, id_token: str) -> Dict[str, Any]:
         if self._test_token_verifier is not None:
             return self._test_token_verifier(id_token)
         if not self.enabled:
-            raise ValueError("Firebase Auth is not initialized in this environment.")
+            if self.settings.is_production:
+                raise ValueError("Firebase Auth is required in production.")
+            return jwt.decode(
+                id_token,
+                self._local_jwt_secret,
+                algorithms=["HS256"],
+            )
         return fb_auth.verify_id_token(id_token, app=self.app, check_revoked=True)
 
     def create_auth_user(

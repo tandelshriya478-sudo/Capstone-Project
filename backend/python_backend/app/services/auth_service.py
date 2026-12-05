@@ -51,6 +51,34 @@ class AuthAndMemberService:
         if self.repo.find_user_by_phone(norm_phone) is not None:
             raise ConflictError("An account with this mobile number already exists.")
 
+    def _save_local_credential(self, uid: str, password: str) -> None:
+        if self.firebase.enabled:
+            return
+        salt, pwd_hash = self.firebase.hash_password(password)
+        self.repo.set_doc(
+            "user_credentials",
+            uid,
+            {"id": uid, "salt": salt, "passwordHash": pwd_hash},
+        )
+
+    def mint_token_for_user(self, user: UserOut) -> Optional[str]:
+        return self._mint_local_token(user.model_dump(mode="json"))
+
+    def _mint_local_token(self, user_doc: dict) -> Optional[str]:
+        if self.firebase.enabled or self.firebase.settings.is_production:
+            return None
+        role = user_doc["role"]
+        approval = user_doc["approvalStatus"]
+        return self.firebase.create_local_token(
+            str(user_doc["id"]),
+            {
+                "email": str(user_doc["email"]),
+                "societyId": str(user_doc["societyId"]),
+                "role": role.value if hasattr(role, "value") else str(role),
+                "approvalStatus": approval.value if hasattr(approval, "value") else str(approval),
+            },
+        )
+
     def _sync_claims(self, user_doc: dict) -> None:
         self.firebase.set_custom_claims(
             user_doc["id"],
@@ -123,6 +151,7 @@ class AuthAndMemberService:
         }
         self.repo.set_doc("societies", society_id, society_doc)
         self.repo.set_doc("users", admin_uid, admin_doc)
+        self._save_local_credential(admin_uid, payload.password)
         self._sync_claims(admin_doc)
         return SocietyOut(**society_doc), UserOut(**admin_doc), admin_uid
 
@@ -162,6 +191,7 @@ class AuthAndMemberService:
             "updatedAt": now,
         }
         self.repo.set_doc("users", uid, user_doc)
+        self._save_local_credential(uid, payload.password)
         self._sync_claims(user_doc)
 
         # Notify committee reviewers in the society
@@ -177,6 +207,41 @@ class AuthAndMemberService:
                 )
 
         return UserOut(**user_doc), SocietyPublicOut(**society_doc), uid
+
+    def login_local(self, identifier: str, password: str) -> SessionSyncResponse:
+        if self.firebase.enabled or self.firebase.settings.is_production:
+            raise ForbiddenError(
+                "Local password login is disabled when Firebase Authentication is enabled; use Firebase ID tokens."
+            )
+        trimmed = identifier.strip()
+        if not trimmed or not password:
+            return SessionSyncResponse(
+                status="invalidCredentials",
+                message="Please enter your registered email/mobile number and password.",
+            )
+        if "@" in trimmed:
+            user_doc = self.repo.find_user_by_email(normalize_email(trimmed))
+        else:
+            user_doc = self.repo.find_user_by_phone(normalize_phone(trimmed))
+
+        if user_doc is None:
+            return SessionSyncResponse(
+                status="invalidCredentials",
+                message="Invalid email/mobile number or password.",
+            )
+        cred = self.repo.get_doc("user_credentials", user_doc["id"])
+        if cred is None or not self.firebase.verify_password(
+            password, cred["salt"], cred["passwordHash"]
+        ):
+            return SessionSyncResponse(
+                status="invalidCredentials",
+                message="Invalid email/mobile number or password.",
+            )
+        user = UserOut(**user_doc)
+        resp = self.session_sync(user)
+        if resp.status == "authenticated":
+            resp.accessToken = self._mint_local_token(user_doc)
+        return resp
 
     def session_sync(self, user: UserOut) -> SessionSyncResponse:
         society_doc = self.repo.get_doc("societies", user.societyId)
@@ -318,6 +383,7 @@ class AuthAndMemberService:
             "updatedAt": now,
         }
         self.repo.set_doc("users", uid, member_doc)
+        self._save_local_credential(uid, payload.password)
         self._sync_claims(member_doc)
         return UserOut(**member_doc)
 

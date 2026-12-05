@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart' show ChangeNotifier, ThemeMode;
 
 import '../core/constants/app_constants.dart';
 import '../core/localization/app_strings.dart';
+import '../data/dummy_data.dart';
 import '../models/account_model.dart';
 import '../models/announcement_model.dart';
 import '../models/chat_message_model.dart';
@@ -19,6 +20,7 @@ import '../models/user_model.dart';
 import 'ai_service.dart';
 import 'api_client.dart';
 import 'firebase_sync_service.dart';
+import 'remote_mappers.dart';
 import 'society_backend.dart';
 
 /// Central reactive application state wired to [SocietyBackend], [ApiClient],
@@ -31,8 +33,24 @@ class SocietyState extends ChangeNotifier {
   final ApiClient _apiClient;
   final FirebaseSyncService _firebaseSync;
   UserModel? _currentUser;
+  SocietyModel? _remoteSociety;
+  bool _remoteSessionActive = false;
   AppLanguage _selectedLanguage = AppLanguage.english;
   ThemeMode _themeMode = ThemeMode.light;
+
+  List<AnnouncementModel> _remoteAnnouncements = const [];
+  List<SocietyDocumentModel> _remoteDocuments = const [];
+  List<AccountTransactionModel> _remoteTransactions = const [];
+  List<MaintenanceDueModel> _remoteMaintenanceDues = const [];
+  List<ComplaintModel> _remoteComplaints = const [];
+  List<ParkingSlotModel> _remoteParkingSlots = const [];
+  List<PropertyListingModel> _remotePropertyListings = const [];
+  List<StaffMemberModel> _remoteStaff = const [];
+  List<DomesticWorkerModel> _remoteDomesticWorkers = const [];
+  List<EmergencyContactModel> _remoteEmergencyContacts = const [];
+  List<UserModel> _remoteResidents = const [];
+  List<UserModel> _remoteCommitteeMembers = const [];
+  List<ChatMessageModel> _remoteAiChat = DummyData.initialAiChat();
 
   List<Map<String, dynamic>> _remoteElectricityBills = const [];
   List<Map<String, dynamic>> _remoteCommunityMessages = const [];
@@ -50,6 +68,7 @@ class SocietyState extends ChangeNotifier {
   SocietyBackend get backend => _backend;
   ApiClient get apiClient => _apiClient;
   FirebaseSyncService get firebaseSync => _firebaseSync;
+  bool get isRemoteSession => _remoteSessionActive;
 
   List<Map<String, dynamic>> get remoteElectricityBills =>
       List.unmodifiable(_remoteElectricityBills);
@@ -64,7 +83,9 @@ class SocietyState extends ChangeNotifier {
   // -------------------- SESSION & ROLE GETTERS --------------------
 
   UserModel? get currentUser => _currentUser;
-  SocietyModel? get currentSociety => _backend.getSocietyForActor(_actorId);
+  SocietyModel? get currentSociety => _remoteSessionActive
+      ? _remoteSociety
+      : _backend.getSocietyForActor(_actorId);
   AppLanguage get selectedLanguage => _selectedLanguage;
   AppStrings get strings => AppStrings(_selectedLanguage);
   ThemeMode get themeMode => _themeMode;
@@ -109,36 +130,55 @@ class SocietyState extends ChangeNotifier {
 
   // -------------------- SOCIETY-ISOLATED COLLECTIONS --------------------
 
-  List<AnnouncementModel> get announcements =>
-      _backend.getAnnouncements(_actorId);
+  List<AnnouncementModel> get announcements => _remoteSessionActive
+      ? _remoteAnnouncements
+      : _backend.getAnnouncements(_actorId);
 
-  List<SocietyDocumentModel> get documents => _backend.getDocuments(_actorId);
+  List<SocietyDocumentModel> get documents => _remoteSessionActive
+      ? _remoteDocuments
+      : _backend.getDocuments(_actorId);
 
-  List<AccountTransactionModel> get transactions =>
-      _backend.getTransactions(_actorId);
+  List<AccountTransactionModel> get transactions => _remoteSessionActive
+      ? _remoteTransactions
+      : _backend.getTransactions(_actorId);
 
-  List<MaintenanceDueModel> get maintenanceDues =>
-      _backend.getMaintenanceDues(_actorId);
+  List<MaintenanceDueModel> get maintenanceDues => _remoteSessionActive
+      ? _remoteMaintenanceDues
+      : _backend.getMaintenanceDues(_actorId);
 
-  List<ComplaintModel> get complaints => _backend.getComplaints(_actorId);
+  List<ComplaintModel> get complaints => _remoteSessionActive
+      ? _remoteComplaints
+      : _backend.getComplaints(_actorId);
 
-  List<ParkingSlotModel> get parkingSlots => _backend.getParkingSlots(_actorId);
+  List<ParkingSlotModel> get parkingSlots => _remoteSessionActive
+      ? _remoteParkingSlots
+      : _backend.getParkingSlots(_actorId);
 
-  List<PropertyListingModel> get propertyListings =>
-      _backend.getPropertyListings(_actorId);
+  List<PropertyListingModel> get propertyListings => _remoteSessionActive
+      ? _remotePropertyListings
+      : _backend.getPropertyListings(_actorId);
 
-  List<StaffMemberModel> get staff => _backend.getStaff(_actorId);
+  List<StaffMemberModel> get staff =>
+      _remoteSessionActive ? _remoteStaff : _backend.getStaff(_actorId);
 
-  List<DomesticWorkerModel> get domesticWorkers =>
-      _backend.getDomesticWorkers(_actorId);
+  List<DomesticWorkerModel> get domesticWorkers => _remoteSessionActive
+      ? _remoteDomesticWorkers
+      : _backend.getDomesticWorkers(_actorId);
 
-  List<EmergencyContactModel> get emergencyContacts =>
-      _backend.getEmergencyContacts(_actorId);
+  List<EmergencyContactModel> get emergencyContacts => _remoteSessionActive
+      ? _remoteEmergencyContacts
+      : _backend.getEmergencyContacts(_actorId);
 
-  List<ChatMessageModel> get chatMessages => _backend.getChatMessages(_actorId);
+  List<ChatMessageModel> get chatMessages => _remoteSessionActive
+      ? List.unmodifiable(_remoteAiChat)
+      : _backend.getChatMessages(_actorId);
 
-  int get totalFlats => _backend.getTotalFlats(_actorId);
-  int get totalResidents => _backend.getTotalResidents(_actorId);
+  int get totalFlats => _remoteSessionActive
+      ? (_remoteSociety?.buildingCount ?? 0) * 16
+      : _backend.getTotalFlats(_actorId);
+  int get totalResidents => _remoteSessionActive
+      ? _remoteResidents.where((u) => u.isApproved).length
+      : _backend.getTotalResidents(_actorId);
 
   // -------------------- COMPUTED METRICS --------------------
 
@@ -251,9 +291,212 @@ class SocietyState extends ChangeNotifier {
     return result;
   }
 
+  void _runRemote(Future<void> Function() action) {
+    if (!_remoteSessionActive || !_apiClient.hasToken) return;
+    unawaited(
+      action().then((_) => syncSocietyDataFromBackend()).catchError((_) {}),
+    );
+  }
+
+  Future<SocietyModel?> findSocietyByIdAsync(String societyId) async {
+    try {
+      final raw = await _apiClient.lookupSocietyPublic(societyId);
+      return RemoteMappers.parseSociety({
+        ...raw,
+        'createdByUserId': '',
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    } catch (_) {
+      return _backend.findSocietyById(societyId);
+    }
+  }
+
+  Future<AuthOutcome> loginWithCredentialsAsync({
+    required String identifier,
+    required String password,
+  }) async {
+    try {
+      final res = await _apiClient.loginLocal(
+        identifier: identifier,
+        password: password,
+      );
+      final status = res['status']?.toString() ?? 'invalidCredentials';
+      if (status == 'invalidCredentials') {
+        // Allow local seeded demo accounts (Society@123) when backend is fresh
+        final demoAttempt = _backend.authenticate(
+          identifier: identifier,
+          password: password,
+        );
+        if (demoAttempt.status != AuthStatus.invalidCredentials) {
+          _remoteSessionActive = false;
+          _currentUser =
+              demoAttempt.isAuthenticated ? demoAttempt.user : null;
+          notifyListeners();
+          return demoAttempt;
+        }
+        return AuthOutcome.invalidCredentials(
+          res['message']?.toString() ?? 'Invalid email/mobile number or password.',
+        );
+      }
+
+      final user = RemoteMappers.parseUser(
+          (res['user'] as Map).cast<String, dynamic>());
+      final society = RemoteMappers.parseSociety(
+          (res['society'] as Map).cast<String, dynamic>());
+
+      if (status == 'pendingApproval') {
+        _remoteSessionActive = false;
+        _currentUser = null;
+        notifyListeners();
+        return AuthOutcome.pendingApproval(user, society);
+      }
+      if (status == 'rejected') {
+        _remoteSessionActive = false;
+        _currentUser = null;
+        notifyListeners();
+        return AuthOutcome.rejected(
+          res['message']?.toString() ?? 'Registration rejected.',
+        );
+      }
+
+      final token = res['accessToken']?.toString();
+      if (token != null && token.isNotEmpty) {
+        _apiClient.setIdToken(token);
+      }
+      _remoteSociety = society;
+      _currentUser = user;
+      _remoteSessionActive = true;
+      await syncSocietyDataFromBackend();
+      notifyListeners();
+      return AuthOutcome.authenticated(user, society);
+    } catch (_) {
+      return loginWithCredentials(identifier: identifier, password: password);
+    }
+  }
+
+  Future<({SocietyModel society, UserModel admin})> registerSocietyAsync({
+    required String societyName,
+    String? address,
+    int? buildingCount,
+    required String adminName,
+    required String adminEmail,
+    required String adminPhone,
+    String? designation,
+    String? flatNumber,
+    String? wing,
+    required String password,
+  }) async {
+    try {
+      final res = await _apiClient.registerSociety({
+        'societyName': societyName.trim(),
+        if (address != null && address.trim().isNotEmpty)
+          'address': address.trim(),
+        'buildingCount': ?buildingCount,
+        'adminName': adminName.trim(),
+        'adminEmail': adminEmail.trim(),
+        'adminPhone': adminPhone.trim(),
+        if (designation != null && designation.trim().isNotEmpty)
+          'designation': designation.trim(),
+        if (flatNumber != null && flatNumber.trim().isNotEmpty)
+          'flatNumber': flatNumber.trim(),
+        if (wing != null && wing.trim().isNotEmpty) 'wing': wing.trim(),
+        'password': password,
+      });
+      final society = RemoteMappers.parseSociety(
+          (res['society'] as Map).cast<String, dynamic>());
+      final admin = RemoteMappers.parseUser(
+          (res['admin'] as Map).cast<String, dynamic>());
+      final token = res['accessToken']?.toString();
+      if (token != null && token.isNotEmpty) {
+        _apiClient.setIdToken(token);
+      }
+      _remoteSociety = society;
+      _currentUser = admin;
+      _remoteSessionActive = true;
+      await syncSocietyDataFromBackend();
+      notifyListeners();
+      return (society: society, admin: admin);
+    } on SocietyApiException catch (e) {
+      throw SocietyAuthException(e.message);
+    } catch (_) {
+      return registerSociety(
+        societyName: societyName,
+        address: address,
+        buildingCount: buildingCount,
+        adminName: adminName,
+        adminEmail: adminEmail,
+        adminPhone: adminPhone,
+        designation: designation,
+        flatNumber: flatNumber,
+        wing: wing,
+        password: password,
+      );
+    }
+  }
+
+  Future<({UserModel user, SocietyModel society})> registerResidentAsync({
+    required String name,
+    required String email,
+    required String phone,
+    required String societyId,
+    String? wing,
+    required String flatNumber,
+    required String password,
+  }) async {
+    try {
+      final res = await _apiClient.registerResident({
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'societyId': societyId.trim().toUpperCase(),
+        if (wing != null && wing.trim().isNotEmpty) 'wing': wing.trim(),
+        'flatNumber': flatNumber.trim(),
+        'password': password,
+      });
+      final user = RemoteMappers.parseUser(
+          (res['user'] as Map).cast<String, dynamic>());
+      final society = RemoteMappers.parseSociety({
+        ...(res['society'] as Map).cast<String, dynamic>(),
+        'createdByUserId': '',
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+      _remoteSessionActive = false;
+      _currentUser = null;
+      notifyListeners();
+      return (user: user, society: society);
+    } on SocietyApiException catch (e) {
+      throw SocietyAuthException(e.message);
+    } catch (_) {
+      return registerResident(
+        name: name,
+        email: email,
+        phone: phone,
+        societyId: societyId,
+        wing: wing,
+        flatNumber: flatNumber,
+        password: password,
+      );
+    }
+  }
+
   void logout() {
     _currentUser = null;
+    _remoteSociety = null;
+    _remoteSessionActive = false;
     _apiClient.setIdToken(null);
+    _remoteAnnouncements = const [];
+    _remoteDocuments = const [];
+    _remoteTransactions = const [];
+    _remoteMaintenanceDues = const [];
+    _remoteComplaints = const [];
+    _remoteParkingSlots = const [];
+    _remotePropertyListings = const [];
+    _remoteStaff = const [];
+    _remoteDomesticWorkers = const [];
+    _remoteEmergencyContacts = const [];
+    _remoteResidents = const [];
+    _remoteCommitteeMembers = const [];
+    _remoteAiChat = DummyData.initialAiChat();
     _remoteElectricityBills = const [];
     _remoteCommunityMessages = const [];
     _remoteNotifications = const [];
@@ -282,20 +525,70 @@ class SocietyState extends ChangeNotifier {
     return syncPayload;
   }
 
-  /// Fetches electricity bills, community chat, notifications, and analytics
-  /// from the authenticated FastAPI backend for the user's society.
+  /// Fetches live society data from the authenticated FastAPI backend.
   Future<void> syncSocietyDataFromBackend() async {
     if (!_apiClient.hasToken) return;
-    final results = await Future.wait([
+    final futures = <Future<dynamic>>[
+      _apiClient.listAnnouncements(),
+      _apiClient.listDocuments(),
+      _apiClient.listTransactions(),
+      _apiClient.listMaintenanceDues(),
+      _apiClient.listComplaints(),
+      _apiClient.listParkingSlots(),
+      _apiClient.listProperties(),
+      _apiClient.listStaff(),
+      _apiClient.listWorkers(),
+      _apiClient.listEmergencyContacts(),
       _apiClient.listElectricityBills(),
       _apiClient.listCommunityMessages(),
       _apiClient.listNotifications(),
       _apiClient.getAnalyticsSummary(),
-    ]);
-    _remoteElectricityBills = results[0] as List<Map<String, dynamic>>;
-    _remoteCommunityMessages = results[1] as List<Map<String, dynamic>>;
-    _remoteNotifications = results[2] as List<Map<String, dynamic>>;
-    _remoteAnalyticsSummary = results[3] as Map<String, dynamic>;
+      if (isCommittee) _apiClient.listResidents() else Future.value(<Map<String, dynamic>>[]),
+      if (isCommittee) _apiClient.listCommittee() else Future.value(<Map<String, dynamic>>[]),
+    ];
+    final res = await Future.wait(futures);
+    _remoteAnnouncements = (res[0] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseAnnouncement)
+        .toList();
+    _remoteDocuments = (res[1] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseDocument)
+        .toList();
+    _remoteTransactions = (res[2] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseTransaction)
+        .toList();
+    _remoteMaintenanceDues = (res[3] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseMaintenanceDue)
+        .toList();
+    _remoteComplaints = (res[4] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseComplaint)
+        .toList();
+    _remoteParkingSlots = (res[5] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseParkingSlot)
+        .toList();
+    _remotePropertyListings = (res[6] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseProperty)
+        .toList();
+    _remoteStaff = (res[7] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseStaff)
+        .toList();
+    _remoteDomesticWorkers = (res[8] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseWorker)
+        .toList();
+    _remoteEmergencyContacts = (res[9] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseEmergencyContact)
+        .toList();
+    _remoteElectricityBills = res[10] as List<Map<String, dynamic>>;
+    _remoteCommunityMessages = res[11] as List<Map<String, dynamic>>;
+    _remoteNotifications = res[12] as List<Map<String, dynamic>>;
+    _remoteAnalyticsSummary = res[13] as Map<String, dynamic>;
+    if (isCommittee) {
+      _remoteResidents = (res[14] as List<Map<String, dynamic>>)
+          .map(RemoteMappers.parseUser)
+          .toList();
+      _remoteCommitteeMembers = (res[15] as List<Map<String, dynamic>>)
+          .map(RemoteMappers.parseUser)
+          .toList();
+    }
     notifyListeners();
   }
 
@@ -335,19 +628,48 @@ class SocietyState extends ChangeNotifier {
 
   // -------------------- RESIDENT VERIFICATION & COMMITTEE ACCESS --------------------
 
-  List<UserModel> get societyResidents =>
-      isCommittee ? _backend.getResidentsForSociety(_actorId) : const [];
+  List<UserModel> get societyResidents => !isCommittee
+      ? const []
+      : (_remoteSessionActive
+          ? _remoteResidents
+          : _backend.getResidentsForSociety(_actorId));
 
-  int get pendingResidentsCount =>
-      isCommittee ? _backend.getPendingResidentsCount(_actorId) : 0;
+  int get pendingResidentsCount => !isCommittee
+      ? 0
+      : (_remoteSessionActive
+          ? _remoteResidents
+              .where((r) => r.approvalStatus == ApprovalStatus.pending)
+              .length
+          : _backend.getPendingResidentsCount(_actorId));
 
-  List<UserModel> get societyCommitteeMembers =>
-      isCommittee ? _backend.getCommitteeMembersForSociety(_actorId) : const [];
+  List<UserModel> get societyCommitteeMembers => !isCommittee
+      ? const []
+      : (_remoteSessionActive
+          ? _remoteCommitteeMembers
+          : _backend.getCommitteeMembersForSociety(_actorId));
 
   UserModel reviewResidentRegistration({
     required String userId,
     required bool approve,
   }) {
+    if (_remoteSessionActive) {
+      final idx = _remoteResidents.indexWhere((r) => r.id == userId);
+      final target = idx != -1 ? _remoteResidents[idx] : _currentUser!;
+      final updated = target.copyWith(
+        approvalStatus:
+            approve ? ApprovalStatus.approved : ApprovalStatus.rejected,
+      );
+      if (idx != -1) {
+        _remoteResidents = [
+          ..._remoteResidents.take(idx),
+          updated,
+          ..._remoteResidents.skip(idx + 1),
+        ];
+      }
+      _runRemote(() => _apiClient.reviewResident(userId, approve));
+      notifyListeners();
+      return updated;
+    }
     final updated = _backend.reviewResident(
       actorUserId: _actorId,
       targetUserId: userId,
@@ -426,6 +748,18 @@ class SocietyState extends ChangeNotifier {
     required String audience,
     bool isPinned = false,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.createAnnouncement({
+          'title': title,
+          'message': message,
+          'category': category,
+          'audience': audience,
+          'isPinned': isPinned,
+        }),
+      );
+      return;
+    }
     _backend.addAnnouncement(
       _actorId,
       title: title,
@@ -434,26 +768,31 @@ class SocietyState extends ChangeNotifier {
       audience: audience,
       isPinned: isPinned,
     );
-    if (_apiClient.hasToken) {
-      unawaited(
-        _apiClient.createAnnouncement({
-          'title': title,
-          'message': message,
-          'category': category,
-          'audience': audience,
-          'isPinned': isPinned,
-        }).catchError((_) => <String, dynamic>{}),
-      );
-    }
     notifyListeners();
   }
 
   void updateAnnouncement(AnnouncementModel updated) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.updateAnnouncement(updated.id, {
+          'title': updated.title,
+          'message': updated.message,
+          'category': updated.category,
+          'audience': updated.audience,
+          'isPinned': updated.isPinned,
+        }),
+      );
+      return;
+    }
     _backend.updateAnnouncement(_actorId, updated);
     notifyListeners();
   }
 
   void deleteAnnouncement(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.deleteAnnouncement(id));
+      return;
+    }
     _backend.deleteAnnouncement(_actorId, id);
     notifyListeners();
   }
@@ -468,6 +807,19 @@ class SocietyState extends ChangeNotifier {
     required String fileName,
     required List<String> tags,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.createDocument({
+          'title': title,
+          'type': type.name,
+          'summary': summary,
+          'content': content,
+          'fileName': fileName,
+          'tags': tags,
+        }),
+      );
+      return;
+    }
     _backend.addDocument(
       _actorId,
       title: title,
@@ -481,6 +833,10 @@ class SocietyState extends ChangeNotifier {
   }
 
   void deleteDocument(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.deleteDocument(id));
+      return;
+    }
     _backend.deleteDocument(_actorId, id);
     notifyListeners();
   }
@@ -488,11 +844,19 @@ class SocietyState extends ChangeNotifier {
   // -------------------- ACCOUNTS & MAINTENANCE DUES --------------------
 
   void payMaintenanceDue(String dueId) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.payMaintenanceDue(dueId));
+      return;
+    }
     _backend.payMaintenanceDue(_actorId, dueId);
     notifyListeners();
   }
 
   void toggleDueStatus(String dueId) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.toggleMaintenanceDue(dueId));
+      return;
+    }
     _backend.toggleDueStatus(_actorId, dueId);
     notifyListeners();
   }
@@ -504,6 +868,18 @@ class SocietyState extends ChangeNotifier {
     required double amount,
     required TransactionType type,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.addTransaction({
+          'title': title,
+          'description': description,
+          'category': category,
+          'amount': amount,
+          'type': type.name,
+        }),
+      );
+      return;
+    }
     _backend.addTransaction(
       _actorId,
       title: title,
@@ -523,6 +899,17 @@ class SocietyState extends ChangeNotifier {
     required ComplaintCategory category,
     required ComplaintPriority priority,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.createComplaint({
+          'title': title,
+          'description': description,
+          'category': category.name,
+          'priority': priority.name,
+        }),
+      );
+      return;
+    }
     _backend.addComplaint(
       _actorId,
       title: title,
@@ -530,16 +917,6 @@ class SocietyState extends ChangeNotifier {
       category: category,
       priority: priority,
     );
-    if (_apiClient.hasToken) {
-      unawaited(
-        _apiClient.createComplaint({
-          'title': title,
-          'description': description,
-          'category': category.name,
-          'priority': priority.name,
-        }).catchError((_) => <String, dynamic>{}),
-      );
-    }
     notifyListeners();
   }
 
@@ -551,6 +928,18 @@ class SocietyState extends ChangeNotifier {
     String? assignedTo,
     String? committeeRemark,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.updateComplaint(id, {
+          if (status != null) 'status': status.name,
+          if (priority != null) 'priority': priority.name,
+          if (category != null) 'category': category.name,
+          'assignedTo': ?assignedTo,
+          'committeeRemark': ?committeeRemark,
+        }),
+      );
+      return;
+    }
     _backend.updateComplaint(
       _actorId,
       id: id,
@@ -573,6 +962,18 @@ class SocietyState extends ChangeNotifier {
     String? vehicleNumber,
     String? vehicleModel,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.allocateParkingSlot(slotId, {
+          'status': status.name,
+          'flatNumber': ?flatNumber,
+          'ownerName': ?ownerName,
+          'vehicleNumber': ?vehicleNumber,
+          'vehicleModel': ?vehicleModel,
+        }),
+      );
+      return;
+    }
     _backend.allocateParkingSlot(
       _actorId,
       slotId: slotId,
@@ -590,6 +991,16 @@ class SocietyState extends ChangeNotifier {
     required String level,
     required VehicleType vehicleType,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.createParkingSlot({
+          'slotCode': slotCode,
+          'level': level,
+          'vehicleType': vehicleType.name,
+        }),
+      );
+      return;
+    }
     _backend.addParkingSlot(
       _actorId,
       slotCode: slotCode,
@@ -612,6 +1023,22 @@ class SocietyState extends ChangeNotifier {
     required String furnishing,
     required String description,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.createProperty({
+          'flatNumber': flatNumber,
+          'wing': wing,
+          'title': title,
+          'type': type.name,
+          'bhk': bhk,
+          'areaSqFt': areaSqFt,
+          'priceDisplay': priceDisplay,
+          'furnishing': furnishing,
+          'description': description,
+        }),
+      );
+      return;
+    }
     _backend.addPropertyListing(
       _actorId,
       flatNumber: flatNumber,
@@ -628,16 +1055,28 @@ class SocietyState extends ChangeNotifier {
   }
 
   void togglePropertyApproval(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.togglePropertyApproval(id));
+      return;
+    }
     _backend.togglePropertyApproval(_actorId, id);
     notifyListeners();
   }
 
   void togglePropertyAvailability(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.togglePropertyAvailability(id));
+      return;
+    }
     _backend.togglePropertyAvailability(_actorId, id);
     notifyListeners();
   }
 
   void deletePropertyListing(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.deleteProperty(id));
+      return;
+    }
     _backend.deletePropertyListing(_actorId, id);
     notifyListeners();
   }
@@ -651,6 +1090,18 @@ class SocietyState extends ChangeNotifier {
     required String gateOrZone,
     required String phone,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.addStaff({
+          'name': name,
+          'role': role.name,
+          'shift': shift,
+          'gateOrZone': gateOrZone,
+          'phone': phone,
+        }),
+      );
+      return;
+    }
     _backend.addStaffMember(
       _actorId,
       name: name,
@@ -663,11 +1114,19 @@ class SocietyState extends ChangeNotifier {
   }
 
   void toggleStaffDuty(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.toggleStaffDuty(id));
+      return;
+    }
     _backend.toggleStaffDuty(_actorId, id);
     notifyListeners();
   }
 
   void removeStaffMember(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.deleteStaff(id));
+      return;
+    }
     _backend.removeStaffMember(_actorId, id);
     notifyListeners();
   }
@@ -682,6 +1141,19 @@ class SocietyState extends ChangeNotifier {
     required String idProofType,
     List<String>? flats,
   }) {
+    if (_remoteSessionActive) {
+      _runRemote(
+        () => _apiClient.registerWorker({
+          'name': name,
+          'serviceType': serviceType,
+          'phone': phone,
+          'shiftTiming': shiftTiming,
+          'idProofType': idProofType,
+          'assignedFlats': ?flats,
+        }),
+      );
+      return;
+    }
     _backend.registerDomesticWorker(
       _actorId,
       name: name,
@@ -695,16 +1167,28 @@ class SocietyState extends ChangeNotifier {
   }
 
   void toggleWorkerVerification(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.verifyWorker(id));
+      return;
+    }
     _backend.toggleWorkerVerification(_actorId, id);
     notifyListeners();
   }
 
   void toggleWorkerCheckInOut(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.checkinWorker(id));
+      return;
+    }
     _backend.toggleWorkerCheckInOut(_actorId, id);
     notifyListeners();
   }
 
   void removeDomesticWorker(String id) {
+    if (_remoteSessionActive) {
+      _runRemote(() => _apiClient.deleteWorker(id));
+      return;
+    }
     _backend.removeDomesticWorker(_actorId, id);
     notifyListeners();
   }
@@ -712,6 +1196,37 @@ class SocietyState extends ChangeNotifier {
   // -------------------- AI ASSISTANT CHAT --------------------
 
   void sendAiChatMessage(String text) {
+    if (_remoteSessionActive && _apiClient.hasToken) {
+      final trimmed = text.trim();
+      if (trimmed.isEmpty) return;
+      _remoteAiChat = [
+        ..._remoteAiChat,
+        ChatMessageModel(
+          id: 'u_${DateTime.now().millisecondsSinceEpoch}',
+          text: trimmed,
+          isUser: true,
+          timestamp: DateTime.now(),
+        ),
+      ];
+      notifyListeners();
+      unawaited(
+        sendAiChatRemote(trimmed).then((reply) {
+          _remoteAiChat = [
+            ..._remoteAiChat,
+            ChatMessageModel(
+              id: 'b_${DateTime.now().millisecondsSinceEpoch}',
+              text: reply.text,
+              isUser: false,
+              timestamp: DateTime.now(),
+              suggestedActionLabel: reply.suggestedActionLabel,
+              suggestedRouteKey: reply.suggestedRouteKey,
+            ),
+          ];
+          notifyListeners();
+        }).catchError((_) {}),
+      );
+      return;
+    }
     _backend.sendAiChatMessage(
       _actorId,
       text,
@@ -722,6 +1237,11 @@ class SocietyState extends ChangeNotifier {
   }
 
   void clearAiChat() {
+    if (_remoteSessionActive) {
+      _remoteAiChat = DummyData.initialAiChat();
+      notifyListeners();
+      return;
+    }
     _backend.clearAiChat(_actorId);
     notifyListeners();
   }

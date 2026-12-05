@@ -44,15 +44,16 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  void _submitLogin() {
+  Future<void> _submitLogin() async {
     setState(() => _authError = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final state = StateScope.read(context);
-    final outcome = state.loginWithCredentials(
+    final outcome = await state.loginWithCredentialsAsync(
       identifier: _identifierController.text,
       password: _passwordController.text,
     );
+    if (!mounted) return;
 
     switch (outcome.status) {
       case AuthStatus.authenticated:
