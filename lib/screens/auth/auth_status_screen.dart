@@ -74,10 +74,10 @@ class AuthStatusScreen extends StatelessWidget {
               Text(
                 config.title,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.headingColor(context),
+                style: AppTheme.headingStyle(
+                  context,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 8),
@@ -183,11 +183,17 @@ class AuthStatusScreen extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppTheme.headingColor(context),
-                fontWeight: FontWeight.w700,
-              ),
+              style: label == 'Society ID'
+                  ? AppTheme.monoStyle(
+                      context,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    )
+                  : TextStyle(
+                      fontSize: 13,
+                      color: AppTheme.headingColor(context),
+                      fontWeight: FontWeight.w600,
+                    ),
             ),
           ),
         ],
@@ -208,7 +214,7 @@ class AuthStatusScreen extends StatelessWidget {
               ? 'Your committee registration request has been submitted. An authorized society administrator will verify your request and assign your role.'
               : 'Your resident registration has been submitted. Once approved by your society committee, you can sign in to the Resident Dashboard.',
           icon: Icons.check_circle_outline_rounded,
-          accentColor: AppTheme.success,
+          accentColor: AppTheme.successTextColor(context),
           softBg: AppTheme.softSuccessColor(context),
           primaryLabel: 'Back to Sign In',
           onPrimary: (ctx) => _goToLogin(ctx),
@@ -229,7 +235,7 @@ class AuthStatusScreen extends StatelessWidget {
               ? 'Your committee request is awaiting verification by your authorized society administrator before accessing the Committee Dashboard.'
               : 'Your resident account is awaiting verification by your society committee administrator before accessing the Resident Dashboard.',
           icon: Icons.hourglass_top_rounded,
-          accentColor: AppTheme.warning,
+          accentColor: AppTheme.warningTextColor(context),
           softBg: AppTheme.softWarningColor(context),
           primaryLabel: 'Back to Sign In',
           onPrimary: (ctx) => _goToLogin(ctx),
@@ -243,7 +249,7 @@ class AuthStatusScreen extends StatelessWidget {
           description:
               'Your account has been approved by your society administrator. Sign in with your registered email or mobile number to access your dashboard.',
           icon: Icons.verified_rounded,
-          accentColor: AppTheme.success,
+          accentColor: AppTheme.successTextColor(context),
           softBg: AppTheme.softSuccessColor(context),
           primaryLabel: 'Sign In Now',
           onPrimary: (ctx) => _goToLogin(ctx),
@@ -257,7 +263,7 @@ class AuthStatusScreen extends StatelessWidget {
           description:
               'Your registration request was declined by the society committee administrator. Please contact your society office or register with another Society ID.',
           icon: Icons.cancel_outlined,
-          accentColor: AppTheme.danger,
+          accentColor: AppTheme.dangerTextColor(context),
           softBg: AppTheme.softDangerColor(context),
           primaryLabel: 'Back to Sign In',
           onPrimary: (ctx) => _goToLogin(ctx),
@@ -275,7 +281,7 @@ class AuthStatusScreen extends StatelessWidget {
           description:
               'No registered housing society matches the Society ID you entered. Please confirm the code with your society administrator or register a new society.',
           icon: Icons.domain_disabled_rounded,
-          accentColor: AppTheme.danger,
+          accentColor: AppTheme.dangerTextColor(context),
           softBg: AppTheme.softDangerColor(context),
           primaryLabel: 'Try Another Society ID',
           onPrimary: (ctx) => Navigator.of(ctx).pop(),
@@ -293,7 +299,7 @@ class AuthStatusScreen extends StatelessWidget {
           description:
               'The Committee Invitation Code is invalid for this society. Please request a valid invitation code from your authorized society administrator.',
           icon: Icons.vpn_key_off_rounded,
-          accentColor: AppTheme.danger,
+          accentColor: AppTheme.dangerTextColor(context),
           softBg: AppTheme.softDangerColor(context),
           primaryLabel: 'Re-enter Invitation Code',
           onPrimary: (ctx) => Navigator.of(ctx).pop(),
@@ -309,7 +315,7 @@ class AuthStatusScreen extends StatelessWidget {
           description:
               'An account with this email address or mobile number is already registered in the system. Sign in or reset your password instead.',
           icon: Icons.person_search_rounded,
-          accentColor: AppTheme.warning,
+          accentColor: AppTheme.warningTextColor(context),
           softBg: AppTheme.softWarningColor(context),
           primaryLabel: 'Go to Sign In',
           onPrimary: (ctx) => _goToLogin(ctx),

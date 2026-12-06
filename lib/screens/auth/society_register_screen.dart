@@ -468,9 +468,9 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppTheme.softSkyColor(context).withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
         border: Border.all(
-          color: AppTheme.skySecondary.withValues(alpha: 0.35),
+          color: AppTheme.accentColor(context).withValues(alpha: 0.35),
         ),
       ),
       child: Column(
@@ -479,8 +479,8 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
           Text(
             title,
             style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: AppTheme.textSecondaryColor(context),
             ),
           ),
@@ -490,10 +490,10 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
               Expanded(
                 child: SelectableText(
                   code,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.headingColor(context),
+                  style: AppTheme.monoStyle(
+                    context,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
                   ),
                 ),

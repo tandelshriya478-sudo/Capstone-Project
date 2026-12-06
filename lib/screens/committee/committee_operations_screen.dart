@@ -114,7 +114,7 @@ class CommitteeOperationsScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: item.color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                 ),
                 child: Icon(item.icon, color: item.color, size: 24),
               ),

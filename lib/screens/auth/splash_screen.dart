@@ -38,7 +38,7 @@ class _SplashScreenState extends State<SplashScreen>
           pageBuilder: (_, _, _) => const WelcomeScreen(),
           transitionsBuilder: (_, anim, _, child) =>
               FadeTransition(opacity: anim, child: child),
-          transitionDuration: const Duration(milliseconds: 450),
+          transitionDuration: AppTheme.durationEnter,
         ),
       );
     });
@@ -58,11 +58,7 @@ class _SplashScreenState extends State<SplashScreen>
       body: Container(
         width: double.infinity,
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppTheme.navyDark, AppTheme.navyPrimary, AppTheme.navyLight],
-          ),
+          gradient: AppTheme.heroGradient,
         ),
         child: SafeArea(
           child: FadeTransition(
@@ -76,35 +72,36 @@ class _SplashScreenState extends State<SplashScreen>
                     width: 96,
                     height: 96,
                     decoration: BoxDecoration(
-                      color: AppTheme.skySecondary.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(28),
+                      color: AppTheme.pureWhite.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
                       border: Border.all(
-                        color: AppTheme.skyLight.withValues(alpha: 0.45),
-                        width: 1.8,
+                        color: AppTheme.darkPrimary.withValues(alpha: 0.45),
+                        width: 1.5,
                       ),
                     ),
                     child: const Icon(
                       Icons.apartment_rounded,
-                      size: 50,
-                      color: AppTheme.skyLight,
+                      size: 48,
+                      color: AppTheme.pureWhite,
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 24),
                   Text(
                     s.tr('app_name'),
                     style: const TextStyle(
-                      color: Colors.white,
+                      fontFamily: AppTheme.fontHeading,
+                      color: AppTheme.pureWhite,
                       fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     s.tr('app_tagline'),
                     style: const TextStyle(
-                      color: AppTheme.skyLight,
-                      fontSize: 14.5,
+                      color: AppTheme.darkPrimary,
+                      fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
                   ),

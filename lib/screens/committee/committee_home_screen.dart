@@ -37,12 +37,8 @@ class CommitteeHomeScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppTheme.navyDark, AppTheme.navyPrimary, AppTheme.navyLight],
-            ),
-            borderRadius: BorderRadius.circular(20),
+            gradient: AppTheme.heroGradient,
+            borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,18 +52,19 @@ class CommitteeHomeScreen extends StatelessWidget {
                         Text(
                           s.tr('committee_console'),
                           style: const TextStyle(
-                            color: AppTheme.skyLight,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
+                            color: AppTheme.darkPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           user?.name ?? s.tr('committee_member'),
                           style: const TextStyle(
-                            color: Colors.white,
+                            fontFamily: AppTheme.fontHeading,
+                            color: AppTheme.pureWhite,
                             fontSize: 20,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
@@ -83,12 +80,12 @@ class CommitteeHomeScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
+                      color: AppTheme.pureWhite.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                     ),
                     child: const Icon(
                       Icons.admin_panel_settings_rounded,
-                      color: AppTheme.skyLight,
+                      color: AppTheme.pureWhite,
                       size: 28,
                     ),
                   ),
@@ -346,9 +343,10 @@ class CommitteeHomeScreen extends StatelessWidget {
           Text(
             val,
             style: const TextStyle(
-              color: Colors.white,
+              fontFamily: AppTheme.fontHeading,
+              color: AppTheme.pureWhite,
               fontSize: 18,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 2),

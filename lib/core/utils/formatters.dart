@@ -48,14 +48,15 @@ class AppFormatters {
     return shortDate(dt);
   }
 
-  static Color priorityColor(ComplaintPriority priority) {
+  static Color priorityColor(ComplaintPriority priority, [BuildContext? context]) {
+    final dark = context != null && AppTheme.isDark(context);
     switch (priority) {
       case ComplaintPriority.high:
-        return AppTheme.danger;
+        return dark ? AppTheme.darkDangerText : AppTheme.danger;
       case ComplaintPriority.medium:
-        return AppTheme.warning;
+        return dark ? AppTheme.darkWarningText : AppTheme.warning;
       case ComplaintPriority.low:
-        return AppTheme.success;
+        return dark ? AppTheme.darkSuccessText : AppTheme.success;
     }
   }
 
@@ -71,14 +72,15 @@ class AppFormatters {
     }
   }
 
-  static Color statusColor(ComplaintStatus status) {
+  static Color statusColor(ComplaintStatus status, [BuildContext? context]) {
+    final dark = context != null && AppTheme.isDark(context);
     switch (status) {
       case ComplaintStatus.pending:
-        return AppTheme.warning;
+        return dark ? AppTheme.darkWarningText : AppTheme.warning;
       case ComplaintStatus.inProgress:
-        return AppTheme.skySecondary;
+        return dark ? AppTheme.darkPrimary : AppTheme.accentBlue;
       case ComplaintStatus.resolved:
-        return AppTheme.success;
+        return dark ? AppTheme.darkSuccessText : AppTheme.success;
     }
   }
 

@@ -14,7 +14,7 @@ class MonthlyComplaintTrendChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = StateScope.of(context).strings;
     final isDark = AppTheme.isDark(context);
-    final raisedColor = isDark ? AppTheme.skyLight : AppTheme.navyPrimary;
+    final raisedColor = isDark ? AppTheme.darkPrimary : AppTheme.primaryNavy;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -23,7 +23,7 @@ class MonthlyComplaintTrendChart extends StatelessWidget {
           children: [
             _legendDot(context, raisedColor, s.tr('raised')),
             const SizedBox(width: 16),
-            _legendDot(context, AppTheme.skySecondary, s.tr('resolved')),
+            _legendDot(context, AppTheme.accentBlue, s.tr('resolved')),
           ],
         ),
         const SizedBox(height: 14),
@@ -85,7 +85,9 @@ class _TrendChartPainter extends CustomPainter {
     final step = ((maxVal / 4).ceil() * 4).clamp(8, 100);
 
     final gridPaint = Paint()
-      ..color = isDark ? AppTheme.darkBorder : AppTheme.borderLight
+      ..color = isDark
+          ? AppTheme.darkBorder.withValues(alpha: 0.72)
+          : AppTheme.borderLight.withValues(alpha: 0.72)
       ..strokeWidth = 1;
 
     final labelStyle = TextStyle(
@@ -106,8 +108,8 @@ class _TrendChartPainter extends CustomPainter {
     final groupWidth = chartW / data.length;
     final barWidth = (groupWidth * 0.28).clamp(8.0, 18.0);
     final raisedPaint = Paint()
-      ..color = isDark ? AppTheme.skyLight : AppTheme.navyPrimary;
-    final resolvedPaint = Paint()..color = AppTheme.skySecondary;
+      ..color = isDark ? AppTheme.darkPrimary : AppTheme.primaryNavy;
+    final resolvedPaint = Paint()..color = AppTheme.accentBlue;
 
     for (int i = 0; i < data.length; i++) {
       final row = data[i];
@@ -182,10 +184,10 @@ class PriorityDistributionChart extends StatelessWidget {
                 children: [
                   Text(
                     '$total',
-                    style: TextStyle(
+                    style: AppTheme.headingStyle(
+                      context,
                       fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.headingColor(context),
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(

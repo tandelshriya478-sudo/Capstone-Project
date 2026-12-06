@@ -1,40 +1,37 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_theme.dart';
 
+enum AppAlertVariant { info, success, warning, error }
+
 class AppCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
   final Color? color;
   final Color? borderColor;
+  final double borderRadius;
 
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(AppTheme.spaceMd),
     this.onTap,
     this.color,
     this.borderColor,
+    this.borderRadius = AppTheme.radiusCard,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = AppTheme.isDark(context);
-    final content = Container(
+    final content = AnimatedContainer(
+      duration: AppTheme.durationState,
+      curve: AppTheme.curveState,
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? AppTheme.cardColor(context),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(color: borderColor ?? AppTheme.borderColor(context)),
-        boxShadow: isDark
-            ? const []
-            : const [
-                BoxShadow(
-                  color: Color(0x080F2547),
-                  blurRadius: 10,
-                  offset: Offset(0, 3),
-                ),
-              ],
+        boxShadow: AppTheme.ambientShadow(context),
       ),
       child: child,
     );
@@ -43,11 +40,79 @@ class AppCard extends StatelessWidget {
 
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(borderRadius),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(borderRadius),
+        hoverColor: AppTheme.accentColor(context).withValues(alpha: 0.04),
+        splashColor: AppTheme.accentColor(context).withValues(alpha: 0.08),
         child: content,
+      ),
+    );
+  }
+}
+
+class AppAlertBanner extends StatelessWidget {
+  final String message;
+  final AppAlertVariant variant;
+  final IconData? icon;
+
+  const AppAlertBanner({
+    super.key,
+    required this.message,
+    this.variant = AppAlertVariant.info,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color fg, Color bg, IconData defaultIcon) = switch (variant) {
+      AppAlertVariant.info => (
+          AppTheme.infoTextColor(context),
+          AppTheme.softInfoColor(context),
+          Icons.info_outline_rounded,
+        ),
+      AppAlertVariant.success => (
+          AppTheme.successTextColor(context),
+          AppTheme.softSuccessColor(context),
+          Icons.check_circle_outline_rounded,
+        ),
+      AppAlertVariant.warning => (
+          AppTheme.warningTextColor(context),
+          AppTheme.softWarningColor(context),
+          Icons.warning_amber_rounded,
+        ),
+      AppAlertVariant.error => (
+          AppTheme.dangerTextColor(context),
+          AppTheme.softDangerColor(context),
+          Icons.error_outline_rounded,
+        ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: Border.all(color: fg.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon ?? defaultIcon, color: fg, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: fg,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -73,7 +138,7 @@ class StatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusPill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -87,7 +152,7 @@ class StatusBadge extends StatelessWidget {
             style: TextStyle(
               color: textColor,
               fontSize: 11.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -118,11 +183,10 @@ class SectionHeader extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.headingColor(context),
-              letterSpacing: -0.2,
+            style: AppTheme.headingStyle(
+              context,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -130,7 +194,7 @@ class SectionHeader extends StatelessWidget {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              foregroundColor: AppTheme.skySecondary,
+              foregroundColor: AppTheme.accentColor(context),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             ),
             child: Text(
@@ -157,7 +221,7 @@ class StatCard extends StatelessWidget {
     required this.value,
     this.subtitle,
     required this.icon,
-    this.accentColor = AppTheme.skySecondary,
+    this.accentColor = AppTheme.accentBlue,
     this.onTap,
   });
 
@@ -176,7 +240,7 @@ class StatCard extends StatelessWidget {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusDefault),
                 ),
                 child: Icon(icon, color: accentColor, size: 20),
               ),
@@ -188,10 +252,10 @@ class StatCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             value,
-            style: TextStyle(
+            style: AppTheme.headingStyle(
+              context,
               fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.headingColor(context),
+              fontWeight: FontWeight.w700,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -237,7 +301,7 @@ class EmptyStateView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(AppTheme.spaceLg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -249,22 +313,25 @@ class EmptyStateView extends StatelessWidget {
               ),
               child: Icon(icon, size: 36, color: AppTheme.accentColor(context)),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.headingColor(context),
+              style: AppTheme.headingStyle(
+                context,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               subtitle,
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 13, color: AppTheme.textSecondaryColor(context)),
+                fontSize: 14,
+                height: 1.45,
+                color: AppTheme.textSecondaryColor(context),
+              ),
             ),
           ],
         ),

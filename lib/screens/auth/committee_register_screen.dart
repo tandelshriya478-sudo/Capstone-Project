@@ -216,10 +216,10 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
           children: [
             Text(
               'Society & Invitation Verification',
-              style: TextStyle(
+              style: AppTheme.headingStyle(
+                context,
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.headingColor(context),
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
@@ -235,6 +235,7 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
             TextFormField(
               controller: _societyIdCtrl,
               textCapitalization: TextCapitalization.characters,
+              style: AppTheme.monoStyle(context, fontSize: 16),
               validator: (v) => Validators.requiredField(v, 'Society ID'),
               decoration: const InputDecoration(
                 labelText: 'Society ID *',
@@ -246,6 +247,7 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
             TextFormField(
               controller: _inviteCodeCtrl,
               textCapitalization: TextCapitalization.characters,
+              style: AppTheme.monoStyle(context, fontSize: 16),
               validator: (v) =>
                   Validators.requiredField(v, 'Committee Invitation Code'),
               decoration: const InputDecoration(
@@ -427,18 +429,20 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: InkWell(
                     onTap: () => setState(() => _selectedPosition = pos),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
+                      duration: AppTheme.durationState,
+                      curve: AppTheme.curveState,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: selected
                             ? AppTheme.softSkyColor(context)
                             : AppTheme.elevatedColor(context),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.radiusControl),
                         border: Border.all(
                           color: selected
-                              ? AppTheme.skySecondary
+                              ? AppTheme.accentBlue
                               : AppTheme.borderColor(context),
                           width: selected ? 1.8 : 1,
                         ),
@@ -521,10 +525,10 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
         children: [
           Text(
             'Review Committee Registration',
-            style: TextStyle(
+            style: AppTheme.headingStyle(
+              context,
               fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.headingColor(context),
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),
@@ -589,7 +593,7 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          const Icon(Icons.verified_rounded, color: AppTheme.success),
+          Icon(Icons.verified_rounded, color: AppTheme.successTextColor(context)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -599,16 +603,16 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
                   society.name,
                   style: TextStyle(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.headingColor(context),
                   ),
                 ),
                 Text(
                   'Verified • Society ID: ${society.id}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.success,
+                    color: AppTheme.successTextColor(context),
                   ),
                 ),
               ],

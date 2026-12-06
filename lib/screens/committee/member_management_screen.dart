@@ -164,10 +164,11 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                                 ),
                                 Text(
                                   'Society ID: ${society.id}',
-                                  style: const TextStyle(
+                                  style: AppTheme.monoStyle(
+                                    context,
                                     fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.skySecondary,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.accentColor(context),
                                   ),
                                 ),
                               ],
@@ -208,10 +209,10 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                                 ),
                                 Text(
                                   society.committeeInviteCode,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppTheme.headingColor(context),
+                                  style: AppTheme.monoStyle(
+                                    context,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],

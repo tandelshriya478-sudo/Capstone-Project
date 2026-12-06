@@ -4,20 +4,28 @@ import '../../core/theme/app_theme.dart';
 
 class AuthResponsiveContainer extends StatelessWidget {
   final Widget child;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? padding;
 
   const AuthResponsiveContainer({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+    this.padding,
   });
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontalMargin =
+        width >= 600 ? AppTheme.pageMargin : AppTheme.spaceMd;
+
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: padding,
+          padding: padding ??
+              EdgeInsets.symmetric(
+                horizontal: horizontalMargin,
+                vertical: AppTheme.spaceLg,
+              ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 500),
             child: child,
@@ -45,40 +53,30 @@ class AuthBrandingHeader extends StatelessWidget {
     return Column(
       children: [
         Container(
-          width: compact ? 64 : 78,
-          height: compact ? 64 : 78,
+          width: compact ? 64 : 76,
+          height: compact ? 64 : 76,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppTheme.navyDark, AppTheme.navyPrimary, AppTheme.navyLight],
+            gradient: AppTheme.heroGradient,
+            borderRadius: BorderRadius.circular(
+              compact ? AppTheme.radiusCard : AppTheme.radiusLarge,
             ),
-            borderRadius: BorderRadius.circular(compact ? 18 : 22),
-            boxShadow: AppTheme.isDark(context)
-                ? const []
-                : const [
-                    BoxShadow(
-                      color: Color(0x220F2547),
-                      blurRadius: 16,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
+            boxShadow: AppTheme.ambientShadow(context),
           ),
           child: Icon(
             Icons.apartment_rounded,
-            color: AppTheme.skyLight,
-            size: compact ? 34 : 42,
+            color: AppTheme.pureWhite,
+            size: compact ? 32 : 40,
           ),
         ),
         SizedBox(height: compact ? 12 : 16),
         Text(
           title ?? 'Society Management App',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: AppTheme.headingColor(context),
+          style: AppTheme.headingStyle(
+            context,
             fontSize: compact ? 22 : 26,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.4,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 4),
@@ -87,7 +85,7 @@ class AuthBrandingHeader extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppTheme.accentColor(context),
-            fontSize: 13.5,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -109,7 +107,7 @@ class AuthStepProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppTheme.isDark(context);
-    final activeColor = AppTheme.skySecondary;
+    final activeColor = AppTheme.accentBlue;
     final doneColor = AppTheme.success;
     final inactiveColor = AppTheme.borderColor(context);
 
@@ -122,7 +120,9 @@ class AuthStepProgress extends StatelessWidget {
               final leftStep = idx ~/ 2;
               final completed = leftStep < currentStep;
               return Expanded(
-                child: Container(
+                child: AnimatedContainer(
+                  duration: AppTheme.durationState,
+                  curve: AppTheme.curveState,
                   height: 3,
                   margin: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
@@ -136,7 +136,9 @@ class AuthStepProgress extends StatelessWidget {
             final isDone = stepIdx < currentStep;
             final isCurrent = stepIdx == currentStep;
 
-            return Container(
+            return AnimatedContainer(
+              duration: AppTheme.durationState,
+              curve: AppTheme.curveState,
               width: 30,
               height: 30,
               decoration: BoxDecoration(
@@ -144,7 +146,7 @@ class AuthStepProgress extends StatelessWidget {
                     ? doneColor
                     : (isCurrent
                         ? activeColor
-                        : (isDark ? AppTheme.darkElevated : Colors.white)),
+                        : (isDark ? AppTheme.darkElevated : AppTheme.pureWhite)),
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: isDone
@@ -155,14 +157,15 @@ class AuthStepProgress extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: isDone
-                  ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                  ? const Icon(Icons.check_rounded,
+                      size: 16, color: AppTheme.pureWhite)
                   : Text(
                       '${stepIdx + 1}',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: isCurrent
-                            ? Colors.white
+                            ? AppTheme.pureWhite
                             : AppTheme.textSecondaryColor(context),
                       ),
                     ),
@@ -178,7 +181,7 @@ class AuthStepProgress extends StatelessWidget {
                 'Step ${currentStep + 1} of ${stepLabels.length}: ${stepLabels[currentStep]}',
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.headingColor(context),
                 ),
               ),
@@ -214,7 +217,7 @@ class AuthLoadingButton extends StatelessWidget {
           height: 22,
           child: CircularProgressIndicator(
             strokeWidth: 2.4,
-            color: Colors.white,
+            color: AppTheme.pureWhite,
           ),
         ),
       );

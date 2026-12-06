@@ -223,10 +223,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
           children: [
             Text(
               'Verify Your Society',
-              style: TextStyle(
+              style: AppTheme.headingStyle(
+                context,
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.headingColor(context),
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
@@ -241,6 +241,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextFormField(
               controller: _societyIdCtrl,
               textCapitalization: TextCapitalization.characters,
+              style: AppTheme.monoStyle(context, fontSize: 16),
               onChanged: (_) => setState(() {}),
               validator: (v) => Validators.requiredField(v, 'Society ID'),
               decoration: const InputDecoration(
@@ -255,13 +256,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppTheme.softSuccessColor(context),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.verified_rounded,
-                      color: AppTheme.success,
+                      color: AppTheme.successTextColor(context),
                       size: 20,
                     ),
                     const SizedBox(width: 10),
