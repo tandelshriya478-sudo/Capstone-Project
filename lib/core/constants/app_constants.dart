@@ -50,7 +50,7 @@ class AppConstants {
   // Python FastAPI / Scikit-learn / NLTK backend configuration
   static const String _configuredApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: '',
+    defaultValue: 'https://hope-essay-workers-biodiversity.trycloudflare.com',
   );
   static String get apiBaseUrl {
     if (_configuredApiBaseUrl.isNotEmpty) {
