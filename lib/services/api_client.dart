@@ -170,6 +170,13 @@ class ApiClient {
   Future<Map<String, dynamic>> registerResident(Map<String, dynamic> payload) =>
       postJson(AppConstants.apiAuthRegisterResident, payload, auth: false);
 
+  Future<Map<String, dynamic>> residentCodeLogin(String residentCode) =>
+      postJson(
+        AppConstants.apiAuthResidentCodeLogin,
+        {'residentCode': residentCode.trim().toUpperCase()},
+        auth: false,
+      );
+
   Future<Map<String, dynamic>> loginLocal({
     required String identifier,
     required String password,
@@ -191,6 +198,12 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> listCommittee() =>
       getList('/api/v1/members/committee');
+
+  Future<Map<String, dynamic>> reviewCommitteeMember(String memberId, bool approve) =>
+      postJson('/api/v1/members/committee/$memberId/review', {'approve': approve});
+
+  Future<List<Map<String, dynamic>>> listApprovalRequests() =>
+      getList('/api/v1/members/approval-requests');
 
   Future<Map<String, dynamic>> addCommitteeMember(Map<String, dynamic> payload) =>
       postJson('/api/v1/members/committee', payload);

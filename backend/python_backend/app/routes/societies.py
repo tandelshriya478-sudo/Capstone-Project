@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from app.database.repository import BaseRepository
 from app.models.schemas import (
     AddCommitteeMemberRequest,
+    ApprovalRequestOut,
     ApprovalStatus,
     BuildingFlatCreate,
     BuildingFlatOut,
@@ -20,7 +21,12 @@ from app.models.schemas import (
 )
 from app.services.auth_service import AuthAndMemberService
 from app.services.society_service import SocietyOperationsService
-from app.utils.auth_deps import get_approved_user, get_repository, require_committee
+from app.utils.auth_deps import (
+    get_approved_user,
+    get_repository,
+    require_building_admin,
+    require_committee,
+)
 from app.utils.exceptions import NotFoundError
 
 router = APIRouter(prefix="/api/v1", tags=["Societies & Members"])
@@ -139,10 +145,28 @@ def list_committee(
     return service.list_committee(actor)
 
 
+@router.get("/members/approval-requests", response_model=List[ApprovalRequestOut])
+def list_approval_requests(
+    actor: UserOut = Depends(require_committee()),
+    service: AuthAndMemberService = Depends(_auth_service),
+) -> List[ApprovalRequestOut]:
+    return service.list_approval_requests(actor)
+
+
+@router.post("/members/committee/{member_id}/review", response_model=UserOut)
+def review_committee_member(
+    member_id: str,
+    payload: ResidentReviewRequest,
+    actor: UserOut = Depends(require_building_admin),
+    service: AuthAndMemberService = Depends(_auth_service),
+) -> UserOut:
+    return service.review_committee_member(actor, member_id, payload.approve)
+
+
 @router.post("/members/committee", response_model=UserOut, status_code=201)
 def add_committee_member(
     payload: AddCommitteeMemberRequest,
-    actor: UserOut = Depends(require_committee(manage_committee=True)),
+    actor: UserOut = Depends(require_building_admin),
     service: AuthAndMemberService = Depends(_auth_service),
 ) -> UserOut:
     return service.add_committee_member(actor, payload)
@@ -152,7 +176,7 @@ def add_committee_member(
 def promote_resident(
     resident_id: str,
     payload: PromoteResidentRequest,
-    actor: UserOut = Depends(require_committee(manage_committee=True)),
+    actor: UserOut = Depends(require_building_admin),
     service: AuthAndMemberService = Depends(_auth_service),
 ) -> UserOut:
     return service.promote_resident(actor, resident_id, payload)
@@ -162,7 +186,7 @@ def promote_resident(
 def update_committee_permissions(
     member_id: str,
     payload: UpdateCommitteePermissionsRequest,
-    actor: UserOut = Depends(require_committee(manage_committee=True)),
+    actor: UserOut = Depends(require_building_admin),
     service: AuthAndMemberService = Depends(_auth_service),
 ) -> UserOut:
     return service.update_committee_permissions(actor, member_id, payload)

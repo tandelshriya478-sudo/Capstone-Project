@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/society_model.dart';
 import '../../models/user_model.dart';
@@ -49,7 +50,9 @@ class PendingApprovalScreen extends StatelessWidget {
                   Text(
                     justRegistered
                         ? 'Registration Submitted'
-                        : 'Pending Committee Approval',
+                        : (user.role == UserRole.committee
+                            ? 'Pending Building Admin Approval'
+                            : 'Pending Committee Approval'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 20,
@@ -58,10 +61,12 @@ class PendingApprovalScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Your resident account is awaiting verification by your society committee administrator. You will be able to access the resident dashboard once approved.',
+                  Text(
+                    user.role == UserRole.committee
+                        ? 'Your committee membership request is awaiting approval by your Building Admin. You will be able to access the Committee Dashboard once approved.'
+                        : 'Your resident account is awaiting verification by your society committee administrator. You will be able to access the resident dashboard once approved.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 13.5,
                       color: AppTheme.textSecondary,
                       height: 1.45,
@@ -78,7 +83,18 @@ class PendingApprovalScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _detailRow('Resident', user.name),
+                        _detailRow(
+                          user.role == UserRole.committee
+                              ? 'Committee Applicant'
+                              : 'Resident',
+                          user.name,
+                        ),
+                        if (user.designation != null &&
+                            user.designation!.isNotEmpty)
+                          _detailRow('Designation', user.designation!),
+                        if (user.residentCode != null &&
+                            user.residentCode!.isNotEmpty)
+                          _detailRow('Resident Code', user.residentCode!),
                         _detailRow('Society', society.name),
                         _detailRow('Society ID', society.id),
                         _detailRow(

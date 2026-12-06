@@ -5,7 +5,7 @@ import threading
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.database.firebase_client import FirebaseService
 
@@ -57,6 +57,24 @@ class BaseRepository:
         raise NotImplementedError
 
     def find_user_by_phone(self, normalized_phone: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    def find_user_by_resident_code(self, resident_code: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    def review_user_atomic(
+        self,
+        user_id: str,
+        request_id: str,
+        processor: Callable[[Optional[Dict[str, Any]], Optional[Dict[str, Any]]], Tuple[Dict[str, Any], Optional[Dict[str, Any]]]],
+    ) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    def create_approval_request_atomic(
+        self,
+        request_id: str,
+        builder: Callable[[Optional[Dict[str, Any]]], Tuple[Dict[str, Any], bool]],
+    ) -> Tuple[Dict[str, Any], bool]:
         raise NotImplementedError
 
 
@@ -137,12 +155,87 @@ class FirestoreRepository(BaseRepository):
             return item
         return None
 
+    def find_user_by_resident_code(self, resident_code: str) -> Optional[Dict[str, Any]]:
+        code = resident_code.strip().upper()
+        snaps = (
+            self.db.collection("users")
+            .where("residentCode", "==", code)
+            .limit(1)
+            .stream()
+        )
+        for snap in snaps:
+            item = snap.to_dict() or {}
+            item.setdefault("id", snap.id)
+            return item
+        return None
+
+    def review_user_atomic(
+        self,
+        user_id: str,
+        request_id: str,
+        processor: Callable[[Optional[Dict[str, Any]], Optional[Dict[str, Any]]], Tuple[Dict[str, Any], Optional[Dict[str, Any]]]],
+    ) -> Dict[str, Any]:
+        from google.cloud import firestore as gc_firestore
+
+        user_ref = self.db.collection("users").document(user_id)
+        req_ref = self.db.collection("approval_requests").document(request_id)
+        transaction = self.db.transaction()
+
+        @gc_firestore.transactional
+        def _run_txn(txn):
+            user_snap = user_ref.get(transaction=txn)
+            req_snap = req_ref.get(transaction=txn)
+            user_data = (user_snap.to_dict() or {}) if user_snap.exists else None
+            if user_data is not None:
+                user_data.setdefault("id", user_snap.id)
+            req_data = (req_snap.to_dict() or {}) if req_snap.exists else None
+            if req_data is not None:
+                req_data.setdefault("id", req_snap.id)
+
+            user_updates, req_updates = processor(user_data, req_data)
+            txn.update(user_ref, _serialize_doc(user_updates))
+            if req_updates is not None:
+                if req_snap.exists:
+                    txn.update(req_ref, _serialize_doc(req_updates))
+                else:
+                    merged_req = {**(req_data or {}), **req_updates}
+                    txn.set(req_ref, _serialize_doc(merged_req))
+
+            merged_user = {**(user_data or {}), **user_updates}
+            return merged_user
+
+        return _run_txn(transaction)
+
+    def create_approval_request_atomic(
+        self,
+        request_id: str,
+        builder: Callable[[Optional[Dict[str, Any]]], Tuple[Dict[str, Any], bool]],
+    ) -> Tuple[Dict[str, Any], bool]:
+        from google.cloud import firestore as gc_firestore
+
+        req_ref = self.db.collection("approval_requests").document(request_id)
+        transaction = self.db.transaction()
+
+        @gc_firestore.transactional
+        def _run_txn(txn):
+            snap = req_ref.get(transaction=txn)
+            existing = (snap.to_dict() or {}) if snap.exists else None
+            if existing is not None:
+                existing.setdefault("id", snap.id)
+            doc, created = builder(existing)
+            if created:
+                txn.set(req_ref, _serialize_doc(doc))
+            return doc, created
+
+        return _run_txn(transaction)
+
 
 class InMemoryRepository(BaseRepository):
     """Isolated multi-society store for local development & automated tests."""
 
     def __init__(self) -> None:
         self._store: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        self._txn_lock = threading.RLock()
 
     def _col(self, name: str) -> Dict[str, Dict[str, Any]]:
         return self._store.setdefault(name, {})
@@ -197,6 +290,48 @@ class InMemoryRepository(BaseRepository):
                 return deepcopy(doc)
         return None
 
+    def find_user_by_resident_code(self, resident_code: str) -> Optional[Dict[str, Any]]:
+        code = resident_code.strip().upper()
+        for doc in self._col("users").values():
+            if str(doc.get("residentCode") or "").strip().upper() == code:
+                return deepcopy(doc)
+        return None
+
+    def review_user_atomic(
+        self,
+        user_id: str,
+        request_id: str,
+        processor: Callable[[Optional[Dict[str, Any]], Optional[Dict[str, Any]]], Tuple[Dict[str, Any], Optional[Dict[str, Any]]]],
+    ) -> Dict[str, Any]:
+        with self._txn_lock:
+            users_col = self._col("users")
+            reqs_col = self._col("approval_requests")
+            user_data = deepcopy(users_col.get(user_id))
+            req_data = deepcopy(reqs_col.get(request_id))
+            user_updates, req_updates = processor(user_data, req_data)
+            if user_id in users_col:
+                users_col[user_id].update(deepcopy(user_updates))
+                if req_updates is not None:
+                    if request_id in reqs_col:
+                        reqs_col[request_id].update(deepcopy(req_updates))
+                    else:
+                        reqs_col[request_id] = deepcopy(req_updates)
+                return deepcopy(users_col[user_id])
+            raise KeyError(user_id)
+
+    def create_approval_request_atomic(
+        self,
+        request_id: str,
+        builder: Callable[[Optional[Dict[str, Any]]], Tuple[Dict[str, Any], bool]],
+    ) -> Tuple[Dict[str, Any], bool]:
+        with self._txn_lock:
+            reqs_col = self._col("approval_requests")
+            existing = deepcopy(reqs_col.get(request_id))
+            doc, created = builder(existing)
+            if created:
+                reqs_col[request_id] = deepcopy(doc)
+            return deepcopy(doc), created
+
 
 class LocalJsonRepository(InMemoryRepository):
     """Persistent JSON-backed multi-society store for local development without Firebase."""
@@ -246,6 +381,36 @@ class LocalJsonRepository(InMemoryRepository):
             if deleted:
                 self._save()
             return deleted
+
+    def review_user_atomic(
+        self,
+        user_id: str,
+        request_id: str,
+        processor: Callable[[Optional[Dict[str, Any]], Optional[Dict[str, Any]]], Tuple[Dict[str, Any], Optional[Dict[str, Any]]]],
+    ) -> Dict[str, Any]:
+        with self._lock:
+            def _wrapped(u: Optional[Dict[str, Any]], r: Optional[Dict[str, Any]]):
+                u_upd, r_upd = processor(u, r)
+                return _serialize_doc(u_upd), (_serialize_doc(r_upd) if r_upd is not None else None)
+
+            res = super().review_user_atomic(user_id, request_id, _wrapped)
+            self._save()
+            return res
+
+    def create_approval_request_atomic(
+        self,
+        request_id: str,
+        builder: Callable[[Optional[Dict[str, Any]]], Tuple[Dict[str, Any], bool]],
+    ) -> Tuple[Dict[str, Any], bool]:
+        with self._lock:
+            def _wrapped(existing: Optional[Dict[str, Any]]):
+                doc, created = builder(existing)
+                return _serialize_doc(doc), created
+
+            res, created = super().create_approval_request_atomic(request_id, _wrapped)
+            if created:
+                self._save()
+            return res, created
 
 
 def build_repository(firebase: FirebaseService) -> BaseRepository:

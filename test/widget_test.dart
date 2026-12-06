@@ -430,4 +430,150 @@ void main() {
     app = tester.widget(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.light);
   });
+
+  test(
+      'Building Admin, multi-designation pending committee, Resident Code login, and duplicate approval guard',
+      () {
+    final state = SocietyState();
+
+    // 1. Register building with Building Admin + pending Chairman & Treasurer
+    final created = state.registerSociety(
+      societyName: 'Ocean View Residency',
+      buildingCount: 2,
+      adminName: 'Rakesh Nair',
+      adminEmail: 'rakesh@oceanview.in',
+      adminPhone: '9833000001',
+      password: 'Password@123',
+      committeeMembers: const [
+        InitialCommitteeMemberDraft(
+          name: 'Meera Kulkarni',
+          email: 'meera@oceanview.in',
+          phone: '9833000002',
+          designation: 'Chairman',
+          password: 'Password@123',
+        ),
+        InitialCommitteeMemberDraft(
+          name: 'Dev Patel',
+          email: 'dev@oceanview.in',
+          phone: '9833000003',
+          designation: 'Treasurer',
+          password: 'Password@123',
+        ),
+      ],
+    );
+
+    expect(created.society.buildingAdminId, created.admin.id);
+    expect(state.isBuildingAdmin, isTrue);
+    expect(created.committeeMembers.length, 2);
+    final chair = created.committeeMembers[0];
+    final treasurer = created.committeeMembers[1];
+    expect(chair.approvalStatus, ApprovalStatus.pending);
+    expect(chair.canVerifyResidents, isFalse);
+    expect(treasurer.approvalStatus, ApprovalStatus.pending);
+
+    // 2. Pending committee member cannot log into Committee Dashboard or approve anything
+    final pendingChairLogin = state.loginWithCredentials(
+      identifier: 'meera@oceanview.in',
+      password: 'Password@123',
+    );
+    expect(pendingChairLogin.status, AuthStatus.pendingApproval);
+    expect(state.isCommittee, isFalse);
+
+    // 3. Building Admin logs in, approves Chairman, rejects Treasurer
+    state.loginWithCredentials(
+      identifier: 'rakesh@oceanview.in',
+      password: 'Password@123',
+    );
+    final approvedChair =
+        state.reviewCommitteeMember(memberId: chair.id, approve: true);
+    expect(approvedChair.approvalStatus, ApprovalStatus.approved);
+    expect(approvedChair.canVerifyResidents, isTrue);
+    expect(approvedChair.canManageCommittee, isFalse);
+
+    final rejectedTreasurer =
+        state.reviewCommitteeMember(memberId: treasurer.id, approve: false);
+    expect(rejectedTreasurer.approvalStatus, ApprovalStatus.rejected);
+
+    // Duplicate review on committee member throws SocietyAccessException
+    expect(
+      () => state.reviewCommitteeMember(memberId: chair.id, approve: false),
+      throwsA(isA<SocietyAccessException>()),
+    );
+
+    // 4. Register resident & log in via Resident Code
+    final residentReg = state.registerResident(
+      name: 'Aditi Rao',
+      email: 'aditi@oceanview.in',
+      phone: '9833000010',
+      societyId: created.society.id,
+      wing: 'Wing A',
+      flatNumber: 'A-102',
+      password: 'Password@123',
+    );
+    expect(residentReg.user.residentCode, isNotNull);
+
+    final pendingCodeOutcome = state.loginWithResidentCode(
+      residentCode: residentReg.user.residentCode!,
+    );
+    expect(pendingCodeOutcome.status, AuthStatus.pendingApproval);
+
+    // 5. Approved Chairman logs in: CANNOT approve committee members, CAN approve resident
+    state.loginWithCredentials(
+      identifier: 'meera@oceanview.in',
+      password: 'Password@123',
+    );
+    expect(state.isCommittee, isTrue);
+    expect(state.isBuildingAdmin, isFalse);
+    expect(state.canVerifyResidents, isTrue);
+
+    final approvedRes = state.reviewResidentRegistration(
+      userId: residentReg.user.id,
+      approve: true,
+    );
+    expect(approvedRes.approvalStatus, ApprovalStatus.approved);
+
+    // Duplicate resident approval throws SocietyAccessException
+    expect(
+      () => state.reviewResidentRegistration(
+        userId: residentReg.user.id,
+        approve: false,
+      ),
+      throwsA(isA<SocietyAccessException>()),
+    );
+
+    // Approved resident signs in directly using Resident Code
+    final okCodeOutcome = state.loginWithResidentCode(
+      residentCode: residentReg.user.residentCode!,
+    );
+    expect(okCodeOutcome.isAuthenticated, isTrue);
+    expect(state.isApprovedResident, isTrue);
+  });
+
+  testWidgets('LoginScreen supports Resident Code Login dialog', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = SocietyState();
+    await tester.pumpWidget(
+      StateScope(
+        state: state,
+        child: const MaterialApp(
+          home: LoginScreen(),
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Login with Resident Code'));
+    await tester.tap(find.text('Login with Resident Code'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Resident Code Login'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).last, 'RES-AHCHS001-C604');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PendingApprovalScreen), findsOneWidget);
+    expect(find.text('RES-AHCHS001-C604'), findsOneWidget);
+  });
 }

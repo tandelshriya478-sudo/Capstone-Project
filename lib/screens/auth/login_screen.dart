@@ -204,6 +204,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         onPressed: _submitLogin,
                         child: Text(s.tr('sign_in')),
                       ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: _showResidentCodeLoginDialog,
+                        icon: const Icon(Icons.qr_code_rounded, size: 18),
+                        label: const Text('Login with Resident Code'),
+                      ),
                     ],
                   ),
                 ),
@@ -303,6 +309,100 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showResidentCodeLoginDialog() async {
+    final codeKey = GlobalKey<FormState>();
+    final codeCtrl = TextEditingController();
+    String? dialogError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Resident Code Login'),
+          content: Form(
+            key: codeKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Enter your Resident Code to fetch your details, submit an approval request, or access your Resident Dashboard.',
+                  style: TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: codeCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  validator: (v) =>
+                      Validators.requiredField(v, 'Resident Code'),
+                  decoration: const InputDecoration(
+                    labelText: 'Resident Code *',
+                    hintText: 'e.g. RES-AHCHS001-A402',
+                    prefixIcon: Icon(Icons.badge_outlined),
+                  ),
+                ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(
+                      color: AppTheme.danger,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (!(codeKey.currentState?.validate() ?? false)) return;
+                final outcome = await StateScope.read(context)
+                    .loginWithResidentCodeAsync(residentCode: codeCtrl.text);
+                if (!ctx.mounted || !mounted) return;
+                switch (outcome.status) {
+                  case AuthStatus.authenticated:
+                    Navigator.pop(ctx);
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(
+                        builder: (_) => const LanguageSelectionScreen(),
+                      ),
+                    );
+                    break;
+                  case AuthStatus.pendingApproval:
+                    Navigator.pop(ctx);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PendingApprovalScreen(
+                          user: outcome.user!,
+                          society: outcome.society!,
+                        ),
+                      ),
+                    );
+                    break;
+                  case AuthStatus.rejected:
+                  case AuthStatus.invalidCredentials:
+                    setDlg(() {
+                      dialogError =
+                          outcome.message ?? 'Invalid Resident Code.';
+                    });
+                    break;
+                }
+              },
+              child: const Text('Continue'),
+            ),
+          ],
         ),
       ),
     );

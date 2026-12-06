@@ -73,10 +73,26 @@ def require_committee(
         if verify_residents and not actor.canVerifyResidents:
             raise ForbiddenError("Permission required: verify residents.")
         if manage_committee and not actor.canManageCommittee:
-            raise ForbiddenError("Committee administrator permission required.")
+            raise ForbiddenError("Building Admin permission required.")
         return actor
 
     return _dep
+
+
+def require_building_admin(
+    actor: UserOut = Depends(get_approved_user),
+    repo: BaseRepository = Depends(get_repository),
+) -> UserOut:
+    """Enforces that the caller is the approved Building Admin for their building."""
+    if actor.role != UserRole.COMMITTEE or not actor.isSocietyAdmin or not actor.canManageCommittee:
+        raise ForbiddenError("Only the Building Admin can perform this action.")
+    society = repo.get_doc("societies", actor.societyId)
+    if society is None:
+        raise ForbiddenError("Building record not found.")
+    building_admin_id = society.get("buildingAdminId") or society.get("createdByUserId")
+    if building_admin_id != actor.id:
+        raise ForbiddenError("Only the Building Admin can perform this action.")
+    return actor
 
 
 def ensure_same_society(actor: UserOut, target_society_id: str) -> None:

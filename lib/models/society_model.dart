@@ -4,6 +4,7 @@ class SocietyModel {
   final String? address;
   final int? buildingCount;
   final List<String> wings;
+  final String buildingAdminId;
   final String createdByUserId;
   final DateTime createdAt;
 
@@ -13,9 +14,10 @@ class SocietyModel {
     this.address,
     this.buildingCount,
     this.wings = const [],
+    String? buildingAdminId,
     required this.createdByUserId,
     required this.createdAt,
-  });
+  }) : buildingAdminId = buildingAdminId ?? createdByUserId;
 
   static List<String> generateWings(int? count) {
     if (count == null || count <= 0) return const [];
@@ -33,20 +35,25 @@ class SocietyModel {
         'address': address,
         'buildingCount': buildingCount,
         'wings': wings,
+        'buildingAdminId': buildingAdminId,
         'createdByUserId': createdByUserId,
         'createdAt': createdAt.toIso8601String(),
       };
 
-  factory SocietyModel.fromJson(Map<String, dynamic> json) => SocietyModel(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        address: json['address'] as String?,
-        buildingCount: json['buildingCount'] as int?,
-        wings: (json['wings'] as List<dynamic>?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            const [],
-        createdByUserId: json['createdByUserId'] as String,
-        createdAt: DateTime.parse(json['createdAt'] as String),
-      );
+  factory SocietyModel.fromJson(Map<String, dynamic> json) {
+    final creator = (json['createdByUserId'] as String?) ?? '';
+    return SocietyModel(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      address: json['address'] as String?,
+      buildingCount: json['buildingCount'] as int?,
+      wings: (json['wings'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      buildingAdminId: (json['buildingAdminId'] as String?) ?? creator,
+      createdByUserId: creator,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+    );
+  }
 }

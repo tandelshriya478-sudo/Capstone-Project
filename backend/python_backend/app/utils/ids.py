@@ -45,3 +45,23 @@ def generate_wings(building_count: int | None) -> List[str]:
         return []
     count = min(building_count, 26)
     return [f"Wing {chr(65 + i)}" for i in range(count)]
+
+
+def generate_resident_code(
+    society_id: str,
+    flat_number: str,
+    existing_codes: Iterable[str] = (),
+) -> str:
+    """Generate a unique uppercase Resident Code (e.g. RES-AHC001-A101)."""
+    existing = {c.strip().upper() for c in existing_codes if c}
+    clean_soc = re.sub(r"[^A-Za-z0-9]", "", society_id.upper()) or "SOC"
+    clean_flat = re.sub(r"[^A-Za-z0-9]", "", flat_number.upper()) or "RES"
+    base = f"RES-{clean_soc}-{clean_flat}"
+    if base not in existing:
+        return base
+    seq = 2
+    while True:
+        candidate = f"{base}-{seq}"
+        if candidate not in existing:
+            return candidate
+        seq += 1

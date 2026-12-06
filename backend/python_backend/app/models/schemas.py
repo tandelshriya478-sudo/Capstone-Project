@@ -23,6 +23,29 @@ class ApprovalStatus(str, Enum):
     REJECTED = "rejected"
 
 
+class CommitteeDesignation(str, Enum):
+    CHAIRMAN = "Chairman"
+    VICE_CHAIRMAN = "Vice Chairman"
+    SECRETARY = "Secretary"
+    TREASURER = "Treasurer"
+    COMMITTEE_MEMBER = "Committee Member"
+
+
+ALLOWED_COMMITTEE_DESIGNATIONS = tuple(d.value for d in CommitteeDesignation)
+
+
+def normalize_committee_designation(raw: Optional[str]) -> str:
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return CommitteeDesignation.COMMITTEE_MEMBER.value
+    lookup = {d.value.lower(): d.value for d in CommitteeDesignation}
+    matched = lookup.get(cleaned.lower())
+    if matched is None:
+        allowed = ", ".join(ALLOWED_COMMITTEE_DESIGNATIONS)
+        raise ValueError(f"Invalid committee designation '{cleaned}'. Allowed values: {allowed}.")
+    return matched
+
+
 class DocumentType(str, Enum):
     MOM = "mom"
     AGM = "agm"
@@ -99,8 +122,13 @@ class SocietyOut(BaseModel):
     openingBalance: float = 0.0
     baseFlats: int = 0
     baseResidents: int = 0
+    buildingAdminId: str = ""
     createdByUserId: str
     createdAt: datetime
+
+    def model_post_init(self, __context: Any) -> None:
+        if not self.buildingAdminId:
+            self.buildingAdminId = self.createdByUserId
 
 
 class SocietyPublicOut(BaseModel):
@@ -121,6 +149,7 @@ class UserOut(BaseModel):
     role: UserRole
     approvalStatus: ApprovalStatus
     designation: Optional[str] = None
+    residentCode: Optional[str] = None
     isSocietyAdmin: bool = False
     canVerifyResidents: bool = False
     canManageCommittee: bool = False
@@ -131,6 +160,16 @@ class UserOut(BaseModel):
     updatedAt: datetime
 
 
+class InitialCommitteeMemberInput(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    email: EmailStr
+    phone: str = Field(..., min_length=7, max_length=20)
+    designation: str = Field(default=CommitteeDesignation.COMMITTEE_MEMBER.value, max_length=80)
+    flatNumber: Optional[str] = None
+    wing: Optional[str] = None
+    password: str = Field(..., min_length=6, max_length=128)
+
+
 class SocietyRegisterRequest(BaseModel):
     societyName: str = Field(..., min_length=2, max_length=150)
     address: Optional[str] = Field(default=None, max_length=300)
@@ -139,10 +178,11 @@ class SocietyRegisterRequest(BaseModel):
     adminName: str = Field(..., min_length=2, max_length=120)
     adminEmail: EmailStr
     adminPhone: str = Field(..., min_length=7, max_length=20)
-    designation: str = Field(default="Committee Admin", max_length=80)
+    designation: str = Field(default="Building Admin", max_length=80)
     wing: Optional[str] = None
     flatNumber: Optional[str] = None
     password: str = Field(..., min_length=6, max_length=128)
+    committeeMembers: List[InitialCommitteeMemberInput] = Field(default_factory=list)
 
 
 class ResidentRegisterRequest(BaseModel):
@@ -152,12 +192,14 @@ class ResidentRegisterRequest(BaseModel):
     societyId: str = Field(..., min_length=3, max_length=32)
     wing: Optional[str] = None
     flatNumber: str = Field(..., min_length=1, max_length=30)
+    residentCode: Optional[str] = Field(default=None, max_length=40)
     password: str = Field(..., min_length=6, max_length=128)
 
 
 class RegisterSocietyResponse(BaseModel):
     society: SocietyOut
     admin: UserOut
+    committeeMembers: List[UserOut] = Field(default_factory=list)
     firebaseUid: str
     customToken: Optional[str] = None
     accessToken: Optional[str] = None
@@ -167,6 +209,38 @@ class RegisterResidentResponse(BaseModel):
     user: UserOut
     society: SocietyPublicOut
     firebaseUid: str
+    message: str
+
+
+class ApprovalRequestOut(BaseModel):
+    id: str
+    societyId: str
+    requestType: str  # resident | committee
+    userId: str
+    userName: str
+    email: str
+    phone: str
+    wing: str
+    flatNumber: str
+    residentCode: Optional[str] = None
+    designation: Optional[str] = None
+    status: ApprovalStatus
+    reviewedBy: Optional[str] = None
+    reviewedAt: Optional[datetime] = None
+    createdAt: datetime
+    updatedAt: datetime
+
+
+class ResidentCodeLoginRequest(BaseModel):
+    residentCode: str = Field(..., min_length=3, max_length=64)
+
+
+class ResidentCodeLoginResponse(BaseModel):
+    status: str  # authenticated | pendingApproval | rejected
+    user: UserOut
+    society: SocietyOut
+    approvalRequest: Optional[ApprovalRequestOut] = None
+    accessToken: Optional[str] = None
     message: str
 
 

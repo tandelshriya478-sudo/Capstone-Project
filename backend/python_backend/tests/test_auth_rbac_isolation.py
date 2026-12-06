@@ -250,3 +250,210 @@ def test_local_jwt_login_and_json_persistence(tmp_path):
         )
         assert anns.status_code == 200
         assert anns.json()[0]["title"] == "Persisted Notice"
+
+
+def test_building_admin_committee_approvals_resident_code_and_atomic_conflict(client):
+    # Invalid committee designation is rejected at building registration
+    bad_reg = client.post(
+        "/api/v1/auth/register-society",
+        json={
+            "societyName": "Bad Designation CHS",
+            "adminName": "Admin One",
+            "adminEmail": "admin1@baddesig.example.com",
+            "adminPhone": "9700000000",
+            "password": "Password@123",
+            "committeeMembers": [
+                {
+                    "name": "Invalid Role",
+                    "email": "invalid@baddesig.example.com",
+                    "phone": "9700000099",
+                    "designation": "Super Admin",
+                    "password": "Password@123",
+                }
+            ],
+        },
+    )
+    assert bad_reg.status_code == 400
+
+    # 1. Register building with Building Admin + 2 initial pending committee members
+    reg = client.post(
+        "/api/v1/auth/register-society",
+        json={
+            "societyName": "Emerald Heights",
+            "address": "Vashi, Navi Mumbai",
+            "buildingCount": 2,
+            "adminName": "Vikram Rao",
+            "adminEmail": "vikram@emerald.example.com",
+            "adminPhone": "9700000001",
+            "password": "Password@123",
+            "committeeMembers": [
+                {
+                    "name": "Neha Kulkarni",
+                    "email": "neha@emerald.example.com",
+                    "phone": "9700000002",
+                    "designation": "Chairman",
+                    "flatNumber": "A-101",
+                    "password": "Password@123",
+                },
+                {
+                    "name": "Rohan Joshi",
+                    "email": "rohan@emerald.example.com",
+                    "phone": "9700000003",
+                    "designation": "Treasurer",
+                    "flatNumber": "B-202",
+                    "password": "Password@123",
+                },
+            ],
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    data = reg.json()
+    society_id = data["society"]["id"]
+    admin_uid = data["firebaseUid"]
+    assert data["society"]["buildingAdminId"] == admin_uid
+    assert len(data["committeeMembers"]) == 2
+    chair, treasurer = data["committeeMembers"]
+    assert chair["designation"] == "Chairman"
+    assert chair["approvalStatus"] == "pending"
+    assert chair["canVerifyResidents"] is False
+    assert treasurer["designation"] == "Treasurer"
+    assert treasurer["approvalStatus"] == "pending"
+
+    # 2. Pending committee member cannot access committee endpoints or approve residents
+    chair_uid = chair["id"]
+    treasurer_uid = treasurer["id"]
+    assert client.get("/api/v1/members/residents", headers=auth_headers(chair_uid)).status_code == 403
+    assert client.post(
+        f"/api/v1/members/committee/{treasurer_uid}/review",
+        headers=auth_headers(chair_uid),
+        json={"approve": True},
+    ).status_code == 403
+
+    # 3. Building Admin approves Chairman & rejects Treasurer (atomic)
+    app_chair = client.post(
+        f"/api/v1/members/committee/{chair_uid}/review",
+        headers=auth_headers(admin_uid),
+        json={"approve": True},
+    )
+    assert app_chair.status_code == 200, app_chair.text
+    assert app_chair.json()["approvalStatus"] == "approved"
+    assert app_chair.json()["canVerifyResidents"] is True
+    assert app_chair.json()["canManageCommittee"] is False
+    assert app_chair.json()["isSocietyAdmin"] is False
+
+    # Duplicate approval on already-approved committee member is rejected (409 Conflict)
+    dup_chair = client.post(
+        f"/api/v1/members/committee/{chair_uid}/review",
+        headers=auth_headers(admin_uid),
+        json={"approve": False},
+    )
+    assert dup_chair.status_code == 409
+
+    # Building Admin rejects Treasurer -> blocked on session-sync / protected routes
+    rej_treas = client.post(
+        f"/api/v1/members/committee/{treasurer_uid}/review",
+        headers=auth_headers(admin_uid),
+        json={"approve": False},
+    )
+    assert rej_treas.status_code == 200
+    assert rej_treas.json()["approvalStatus"] == "rejected"
+    assert client.get("/api/v1/announcements", headers=auth_headers(treasurer_uid)).status_code == 403
+
+    # Approved Chairman can access Committee Dashboard & residents,
+    # CANNOT approve/reject committee members (only Building Admin can!)
+    assert client.get("/api/v1/members/residents", headers=auth_headers(chair_uid)).status_code == 200
+    assert (
+        client.post(
+            "/api/v1/members/committee",
+            headers=auth_headers(chair_uid),
+            json={
+                "name": "Unauthorized Add",
+                "email": "unauth@emerald.example.com",
+                "phone": "9700000098",
+                "designation": "Secretary",
+                "password": "Password@123",
+            },
+        ).status_code
+        == 403
+    )
+
+    # 4. Resident registers -> receives Resident Code -> logs in with Resident Code
+    res = _register_resident(
+        client,
+        society_id,
+        "Kabir Verma",
+        "kabir@emerald.example.com",
+        "9700000010",
+        "A-301",
+    )
+    res_uid = res["firebaseUid"]
+    res_code = res["user"]["residentCode"]
+    assert res_code
+
+    code_login = client.post(
+        "/api/v1/auth/resident-code-login",
+        json={"residentCode": res_code},
+    )
+    assert code_login.status_code == 200, code_login.text
+    cl_data = code_login.json()
+    assert cl_data["status"] == "pendingApproval"
+    assert cl_data["user"]["name"] == "Kabir Verma"
+    assert cl_data["approvalRequest"]["status"] == "pending"
+
+    # Both Building Admin and approved Chairman received the notification
+    admin_notifs = client.get("/api/v1/notifications", headers=auth_headers(admin_uid)).json()
+    chair_notifs = client.get("/api/v1/notifications", headers=auth_headers(chair_uid)).json()
+    assert any(n["referenceId"] == res_uid for n in admin_notifs)
+    assert any(n["referenceId"] == res_uid for n in chair_notifs)
+
+    # 5. Approved Chairman approves the resident; subsequent Building Admin review gets 409 Conflict
+    chair_approve = client.post(
+        f"/api/v1/members/residents/{res_uid}/review",
+        headers=auth_headers(chair_uid),
+        json={"approve": True},
+    )
+    assert chair_approve.status_code == 200
+    assert chair_approve.json()["approvalStatus"] == "approved"
+    assert chair_approve.json()["reviewedBy"] == chair_uid
+
+    conflict_review = client.post(
+        f"/api/v1/members/residents/{res_uid}/review",
+        headers=auth_headers(admin_uid),
+        json={"approve": False},
+    )
+    assert conflict_review.status_code == 409
+
+    # Once approved, Resident Code login authenticates immediately
+    code_auth = client.post(
+        "/api/v1/auth/resident-code-login",
+        json={"residentCode": res_code},
+    )
+    assert code_auth.status_code == 200
+    assert code_auth.json()["status"] == "authenticated"
+    assert code_auth.json()["accessToken"]
+
+    # 6. Resident rejection workflow via second resident
+    res2 = _register_resident(
+        client,
+        society_id,
+        "Sana Khan",
+        "sana@emerald.example.com",
+        "9700000011",
+        "B-104",
+    )
+    res2_uid = res2["firebaseUid"]
+    rej_res2 = client.post(
+        f"/api/v1/members/residents/{res2_uid}/review",
+        headers=auth_headers(admin_uid),
+        json={"approve": False},
+    )
+    assert rej_res2.status_code == 200
+    assert rej_res2.json()["approvalStatus"] == "rejected"
+    assert (
+        client.post(
+            "/api/v1/auth/resident-code-login",
+            json={"residentCode": res2["user"]["residentCode"]},
+        ).json()["status"]
+        == "rejected"
+    )
+

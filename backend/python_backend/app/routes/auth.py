@@ -8,6 +8,8 @@ from app.models.schemas import (
     ProfileUpdateRequest,
     RegisterResidentResponse,
     RegisterSocietyResponse,
+    ResidentCodeLoginRequest,
+    ResidentCodeLoginResponse,
     ResidentRegisterRequest,
     SessionSyncResponse,
     SocietyRegisterRequest,
@@ -28,11 +30,12 @@ def register_society(
     payload: SocietyRegisterRequest,
     service: AuthAndMemberService = Depends(_auth_service),
 ) -> RegisterSocietyResponse:
-    society, admin, uid = service.register_society(payload)
+    society, admin, uid, committee_members = service.register_society(payload)
     token = service.mint_token_for_user(admin)
     return RegisterSocietyResponse(
         society=society,
         admin=admin,
+        committeeMembers=committee_members,
         firebaseUid=uid,
         accessToken=token,
     )
@@ -44,6 +47,14 @@ def local_login(
     service: AuthAndMemberService = Depends(_auth_service),
 ) -> SessionSyncResponse:
     return service.login_local(payload.identifier, payload.password)
+
+
+@router.post("/resident-code-login", response_model=ResidentCodeLoginResponse)
+def resident_code_login(
+    payload: ResidentCodeLoginRequest,
+    service: AuthAndMemberService = Depends(_auth_service),
+) -> ResidentCodeLoginResponse:
+    return service.resident_code_login(payload.residentCode)
 
 
 @router.post("/register-resident", response_model=RegisterResidentResponse, status_code=201)

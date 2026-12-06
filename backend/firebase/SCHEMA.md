@@ -16,10 +16,11 @@ All domain documents store an indexed **`societyId`** foreign key referencing `s
 - `openingBalance` (`number`)
 - `baseFlats` (`int`)
 - `baseResidents` (`int`)
+- `buildingAdminId` (`string` -> `users/{uid}`, Building Admin Firebase UID)
 - `createdByUserId` (`string` -> `users/{uid}`)
 - `createdAt` (`timestamp / ISO-8601`)
 
-### 2. `users/{uid}` (Residents & Committee Members)
+### 2. `users/{uid}` (Residents, Pending/Approved Committee Members & Building Admin)
 - `id` (`string`, matches Firebase Auth UID)
 - `societyId` (`string` -> `societies/{societyId}`)
 - `name` (`string`)
@@ -29,16 +30,28 @@ All domain documents store an indexed **`societyId`** foreign key referencing `s
 - `flatNumber` (`string`)
 - `role` (`"resident" | "committee"`)
 - `approvalStatus` (`"pending" | "approved" | "rejected"`)
-- `designation` (`string | null` — committee title, e.g., `"Secretary"`, `"Treasurer"`)
-- `isSocietyAdmin` (`bool`)
-- `canVerifyResidents` (`bool`)
-- `canManageCommittee` (`bool`)
+- `designation` (`string | null` — `"Chairman" | "Vice Chairman" | "Secretary" | "Treasurer" | "Committee Member"` or `"Building Admin"`)
+- `residentCode` (`string | null` — unique Resident Code for resident code login)
+- `isSocietyAdmin` (`bool` — `true` only for the building's `buildingAdminId`)
+- `canVerifyResidents` (`bool` — automatically `true` once committee member is approved)
+- `canManageCommittee` (`bool` — `true` only for Building Admin)
 - `preferredLanguage` (`string`, default `"english"`)
 - `fcmTokens` (`string[]` — optional device push tokens)
 - `reviewedBy` (`string | null`)
 - `reviewedAt` (`timestamp | null`)
 - `createdAt` (`timestamp`)
 - `updatedAt` (`timestamp`)
+
+### 2b. `approval_requests/{requestId}`
+- `id` (`string`, e.g. `req_{uid}`)
+- `societyId` (`string` -> `societies/{societyId}`)
+- `requestType` (`"resident" | "committee"`)
+- `userId` (`string` -> `users/{uid}`)
+- `userName`, `email`, `phone`, `wing`, `flatNumber`
+- `residentCode` (`string | null`), `designation` (`string | null`)
+- `status` (`"pending" | "approved" | "rejected"`)
+- `reviewedBy` (`string | null`), `reviewedAt` (`timestamp | null`)
+- `createdAt`, `updatedAt`
 
 ### 3. `buildings_flats/{flatId}`
 - `id` (`string`)

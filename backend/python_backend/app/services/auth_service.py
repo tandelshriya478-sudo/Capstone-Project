@@ -1,14 +1,16 @@
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.database.firebase_client import FirebaseService
 from app.database.repository import BaseRepository, utcnow
 from app.models.schemas import (
     AddCommitteeMemberRequest,
+    ApprovalRequestOut,
     ApprovalStatus,
     ProfileUpdateRequest,
     PromoteResidentRequest,
+    ResidentCodeLoginResponse,
     ResidentRegisterRequest,
     SessionSyncResponse,
     SocietyOut,
@@ -17,10 +19,12 @@ from app.models.schemas import (
     UpdateCommitteePermissionsRequest,
     UserOut,
     UserRole,
+    normalize_committee_designation,
 )
 from app.services.notification_service import NotificationService
 from app.utils.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.utils.ids import (
+    generate_resident_code,
     generate_unique_society_id,
     generate_wings,
     normalize_email,
@@ -29,7 +33,7 @@ from app.utils.ids import (
 
 
 class AuthAndMemberService:
-    """Manages society registration, Firebase user sync, approvals, and RBAC."""
+    """Manages building registration, Firebase user sync, atomic approvals, and RBAC."""
 
     def __init__(
         self,
@@ -86,13 +90,105 @@ class AuthAndMemberService:
                 "societyId": user_doc["societyId"],
                 "role": user_doc["role"],
                 "approvalStatus": user_doc["approvalStatus"],
+                "isSocietyAdmin": bool(user_doc.get("isSocietyAdmin", False)),
                 "canVerifyResidents": bool(user_doc.get("canVerifyResidents", False)),
                 "canManageCommittee": bool(user_doc.get("canManageCommittee", False)),
             },
         )
 
-    def register_society(self, payload: SocietyRegisterRequest) -> Tuple[SocietyOut, UserOut, str]:
+    def _assert_building_admin(self, actor: UserOut) -> Dict[str, Any]:
+        society_doc = self.repo.get_doc("societies", actor.societyId)
+        if society_doc is None:
+            raise NotFoundError("Building record not found.")
+        building_admin_id = society_doc.get("buildingAdminId") or society_doc.get("createdByUserId")
+        if (
+            actor.role != UserRole.COMMITTEE
+            or not actor.isSocietyAdmin
+            or not actor.canManageCommittee
+            or building_admin_id != actor.id
+        ):
+            raise ForbiddenError("Only the Building Admin can perform this action.")
+        return society_doc
+
+    def _build_approval_request_doc(
+        self,
+        *,
+        user_doc: Dict[str, Any],
+        request_type: str,
+        now: Any,
+    ) -> Dict[str, Any]:
+        req_id = f"req_{user_doc['id']}"
+        return {
+            "id": req_id,
+            "societyId": user_doc["societyId"],
+            "requestType": request_type,
+            "userId": user_doc["id"],
+            "userName": user_doc["name"],
+            "email": user_doc["email"],
+            "phone": user_doc["phone"],
+            "wing": user_doc["wing"],
+            "flatNumber": user_doc["flatNumber"],
+            "residentCode": user_doc.get("residentCode"),
+            "designation": user_doc.get("designation"),
+            "status": user_doc["approvalStatus"],
+            "reviewedBy": user_doc.get("reviewedBy"),
+            "reviewedAt": user_doc.get("reviewedAt"),
+            "createdAt": now,
+            "updatedAt": now,
+        }
+
+    def _notify_resident_approvers(
+        self,
+        *,
+        society_doc: Dict[str, Any],
+        resident_doc: Dict[str, Any],
+    ) -> None:
+        society_id = society_doc["id"]
+        building_admin_id = society_doc.get("buildingAdminId") or society_doc.get("createdByUserId")
+        notified_ids: set[str] = set()
+        for member in self.repo.list_by_society("users", society_id):
+            is_approved_committee = (
+                member.get("role") == UserRole.COMMITTEE.value
+                and member.get("approvalStatus") == ApprovalStatus.APPROVED.value
+                and (member.get("canVerifyResidents") or member.get("id") == building_admin_id)
+            )
+            if is_approved_committee and member["id"] not in notified_ids:
+                notified_ids.add(member["id"])
+                self.notifications.notify(
+                    society_id=society_id,
+                    notif_type="approval",
+                    title="New Resident Approval Request",
+                    body=(
+                        f"{resident_doc['name']} ({resident_doc['flatNumber']}) "
+                        f"requested approval to join {society_doc['name']}."
+                    ),
+                    target_user_id=member["id"],
+                    reference_id=resident_doc["id"],
+                )
+
+    def register_society(
+        self, payload: SocietyRegisterRequest
+    ) -> Tuple[SocietyOut, UserOut, str, List[UserOut]]:
         self._ensure_unique_credentials(payload.adminEmail, payload.adminPhone)
+
+        seen_emails = {normalize_email(payload.adminEmail)}
+        seen_phones = {normalize_phone(payload.adminPhone)}
+        normalized_members: List[Tuple[Any, str]] = []
+        for member in payload.committeeMembers:
+            try:
+                designation = normalize_committee_designation(member.designation)
+            except ValueError as exc:
+                raise BadRequestError(str(exc)) from exc
+            m_email = normalize_email(member.email)
+            m_phone = normalize_phone(member.phone)
+            if m_email in seen_emails:
+                raise ConflictError(f"Duplicate email in registration request: {m_email}")
+            if m_phone in seen_phones:
+                raise ConflictError(f"Duplicate mobile number in registration request: {member.phone}")
+            self._ensure_unique_credentials(member.email, member.phone)
+            seen_emails.add(m_email)
+            seen_phones.add(m_phone)
+            normalized_members.append((member, designation))
 
         existing_ids = [s["id"] for s in self.repo.list_all("societies")]
         society_id = generate_unique_society_id(payload.societyName, existing_ids)
@@ -124,6 +220,7 @@ class AuthAndMemberService:
             "openingBalance": 0.0,
             "baseFlats": 0,
             "baseResidents": 0,
+            "buildingAdminId": admin_uid,
             "createdByUserId": admin_uid,
             "createdAt": now,
         }
@@ -138,7 +235,8 @@ class AuthAndMemberService:
             "wing": resolved_wing,
             "role": UserRole.COMMITTEE.value,
             "approvalStatus": ApprovalStatus.APPROVED.value,
-            "designation": payload.designation.strip() or "Committee Admin",
+            "designation": payload.designation.strip() or "Building Admin",
+            "residentCode": None,
             "isSocietyAdmin": True,
             "canVerifyResidents": True,
             "canManageCommittee": True,
@@ -153,7 +251,67 @@ class AuthAndMemberService:
         self.repo.set_doc("users", admin_uid, admin_doc)
         self._save_local_credential(admin_uid, payload.password)
         self._sync_claims(admin_doc)
-        return SocietyOut(**society_doc), UserOut(**admin_doc), admin_uid
+
+        created_members: List[UserOut] = []
+        for member, designation in normalized_members:
+            m_uid = self.firebase.create_auth_user(
+                email=normalize_email(member.email),
+                password=member.password,
+                display_name=member.name.strip(),
+            )
+            m_wing = (
+                member.wing.strip()
+                if member.wing and member.wing.strip()
+                else (wings[0] if wings else "Main")
+            )
+            m_flat = (
+                member.flatNumber.strip().upper()
+                if member.flatNumber and member.flatNumber.strip()
+                else "Committee"
+            )
+            member_doc = {
+                "id": m_uid,
+                "societyId": society_id,
+                "name": member.name.strip(),
+                "email": normalize_email(member.email),
+                "phone": member.phone.strip(),
+                "normalizedPhone": normalize_phone(member.phone),
+                "flatNumber": m_flat,
+                "wing": m_wing,
+                "role": UserRole.COMMITTEE.value,
+                "approvalStatus": ApprovalStatus.PENDING.value,
+                "designation": designation,
+                "residentCode": None,
+                "isSocietyAdmin": False,
+                "canVerifyResidents": False,
+                "canManageCommittee": False,
+                "preferredLanguage": "english",
+                "fcmTokens": [],
+                "reviewedBy": None,
+                "reviewedAt": None,
+                "createdAt": now,
+                "updatedAt": now,
+            }
+            self.repo.set_doc("users", m_uid, member_doc)
+            self._save_local_credential(m_uid, member.password)
+            self._sync_claims(member_doc)
+            req_doc = self._build_approval_request_doc(
+                user_doc=member_doc,
+                request_type="committee",
+                now=now,
+            )
+            self.repo.set_doc("approval_requests", req_doc["id"], req_doc)
+            self.notifications.notify(
+                society_id=society_id,
+                notif_type="approval",
+                title="Pending Committee Member Approval",
+                body=f"{member_doc['name']} ({designation}) requires Building Admin approval.",
+                target_user_id=admin_uid,
+                reference_id=m_uid,
+            )
+            created_members.append(UserOut(**member_doc))
+
+        return SocietyOut(**society_doc), UserOut(**admin_doc), admin_uid, created_members
 
     def register_resident(self, payload: ResidentRegisterRequest) -> Tuple[UserOut, SocietyPublicOut, str]:
         society_id = payload.societyId.strip().upper()
@@ -162,6 +320,20 @@ class AuthAndMemberService:
             raise NotFoundError("Invalid Society ID. Please enter a registered Society ID.")
 
         self._ensure_unique_credentials(payload.email, payload.phone)
+        existing_codes = [
+            u.get("residentCode")
+            for u in self.repo.list_all("users")
+            if u.get("residentCode")
+        ]
+        if payload.residentCode and payload.residentCode.strip():
+            resident_code = payload.residentCode.strip().upper()
+            if self.repo.find_user_by_resident_code(resident_code) is not None:
+                raise ConflictError("Resident Code is already assigned to another user.")
+        else:
+            resident_code = generate_resident_code(
+                society_id, payload.flatNumber, existing_codes
+            )
+
         uid = self.firebase.create_auth_user(
             email=normalize_email(payload.email),
             password=payload.password,
@@ -180,6 +352,7 @@ class AuthAndMemberService:
             "role": UserRole.RESIDENT.value,
             "approvalStatus": ApprovalStatus.PENDING.value,
             "designation": None,
+            "residentCode": resident_code,
             "isSocietyAdmin": False,
             "canVerifyResidents": False,
             "canManageCommittee": False,
@@ -194,19 +367,75 @@ class AuthAndMemberService:
         self._save_local_credential(uid, payload.password)
         self._sync_claims(user_doc)
 
-        # Notify committee reviewers in the society
-        for member in self.repo.list_by_society("users", society_id):
-            if member.get("role") == UserRole.COMMITTEE.value and member.get("canVerifyResidents"):
-                self.notifications.notify(
-                    society_id=society_id,
-                    notif_type="approval",
-                    title="New Resident Approval Request",
-                    body=f"{user_doc['name']} ({user_doc['flatNumber']}) requested approval to join {society_doc['name']}.",
-                    target_user_id=member["id"],
-                    reference_id=uid,
-                )
+        req_doc = self._build_approval_request_doc(
+            user_doc=user_doc,
+            request_type="resident",
+            now=now,
+        )
+        self.repo.create_approval_request_atomic(
+            req_doc["id"],
+            lambda existing: (existing, False) if existing is not None else (req_doc, True),
+        )
+        self._notify_resident_approvers(society_doc=society_doc, resident_doc=user_doc)
 
         return UserOut(**user_doc), SocietyPublicOut(**society_doc), uid
+
+    def resident_code_login(self, resident_code: str) -> ResidentCodeLoginResponse:
+        code = resident_code.strip().upper()
+        if not code:
+            raise BadRequestError("Resident Code is required.")
+        user_doc = self.repo.find_user_by_resident_code(code)
+        if user_doc is None or user_doc.get("role") != UserRole.RESIDENT.value:
+            raise NotFoundError("No resident found for the provided Resident Code.")
+        society_doc = self.repo.get_doc("societies", user_doc["societyId"])
+        if society_doc is None:
+            raise NotFoundError("Assigned building record could not be found.")
+
+        user = UserOut(**user_doc)
+        society = SocietyOut(**society_doc)
+
+        if user.approvalStatus == ApprovalStatus.APPROVED:
+            token = self._mint_local_token(user_doc)
+            return ResidentCodeLoginResponse(
+                status="authenticated",
+                user=user,
+                society=society,
+                accessToken=token,
+                message=f"Signed in to {society.name} using Resident Code {code}.",
+            )
+
+        if user.approvalStatus == ApprovalStatus.REJECTED:
+            return ResidentCodeLoginResponse(
+                status="rejected",
+                user=user,
+                society=society,
+                message=f"Your resident request for {society.name} ({society.id}) was rejected.",
+            )
+
+        now = utcnow()
+        req_id = f"req_{user.id}"
+        req_template = self._build_approval_request_doc(
+            user_doc=user_doc,
+            request_type="resident",
+            now=now,
+        )
+        req_doc, created = self.repo.create_approval_request_atomic(
+            req_id,
+            lambda existing: (existing, False) if existing is not None else (req_template, True),
+        )
+        if created:
+            self._notify_resident_approvers(society_doc=society_doc, resident_doc=user_doc)
+
+        return ResidentCodeLoginResponse(
+            status="pendingApproval",
+            user=user,
+            society=society,
+            approvalRequest=ApprovalRequestOut(**req_doc),
+            message=(
+                f"Resident details verified for {user.name} ({user.flatNumber}). "
+                "Approval request sent to your building committee and Building Admin."
+            ),
+        )
 
     def login_local(self, identifier: str, password: str) -> SessionSyncResponse:
         if self.firebase.enabled or self.firebase.settings.is_production:
@@ -249,11 +478,16 @@ class AuthAndMemberService:
             raise NotFoundError("Assigned society record could not be found.")
         society = SocietyOut(**society_doc)
         if user.approvalStatus == ApprovalStatus.PENDING:
+            msg = (
+                "Your committee membership is awaiting Building Admin approval."
+                if user.role == UserRole.COMMITTEE
+                else "Your resident registration is awaiting committee verification."
+            )
             return SessionSyncResponse(
                 status="pendingApproval",
                 user=user,
                 society=society,
-                message="Your resident registration is awaiting committee verification.",
+                message=msg,
             )
         if user.approvalStatus == ApprovalStatus.REJECTED:
             return SessionSyncResponse(
@@ -300,26 +534,56 @@ class AuthAndMemberService:
         residents.sort(key=lambda u: order.get(u.approvalStatus.value, 9))
         return residents
 
-    def review_resident(self, actor: UserOut, target_user_id: str, approve: bool) -> UserOut:
-        target = self.repo.get_doc("users", target_user_id)
-        if target is None:
-            raise NotFoundError("Resident record not found.")
-        if target["societyId"] != actor.societyId:
-            raise ForbiddenError("Cross-society access denied.")
-        if target["role"] != UserRole.RESIDENT.value:
-            raise BadRequestError("Only resident registrations can be verified here.")
+    def list_approval_requests(self, actor: UserOut) -> List[ApprovalRequestOut]:
+        reqs = [
+            ApprovalRequestOut(**r)
+            for r in self.repo.list_by_society("approval_requests", actor.societyId)
+        ]
+        reqs.sort(key=lambda r: (0 if r.status == ApprovalStatus.PENDING else 1, r.createdAt))
+        return reqs
 
-        new_status = ApprovalStatus.APPROVED.value if approve else ApprovalStatus.REJECTED.value
+    def review_resident(self, actor: UserOut, target_user_id: str, approve: bool) -> UserOut:
+        if actor.role != UserRole.COMMITTEE or not actor.canVerifyResidents:
+            raise ForbiddenError("Only approved committee members or the Building Admin can verify residents.")
         now = utcnow()
-        updated = self.repo.update_doc(
-            "users",
-            target_user_id,
-            {
+        new_status = ApprovalStatus.APPROVED.value if approve else ApprovalStatus.REJECTED.value
+
+        def _processor(
+            target: Optional[Dict[str, Any]],
+            req_doc: Optional[Dict[str, Any]],
+        ) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+            if target is None:
+                raise NotFoundError("Resident record not found.")
+            if target["societyId"] != actor.societyId:
+                raise ForbiddenError("Cross-society access denied.")
+            if target["role"] != UserRole.RESIDENT.value:
+                raise BadRequestError("Only resident registrations can be verified here.")
+            if target["approvalStatus"] != ApprovalStatus.PENDING.value:
+                raise ConflictError(
+                    f"Resident request has already been processed as '{target['approvalStatus']}'."
+                )
+            user_updates = {
                 "approvalStatus": new_status,
                 "reviewedBy": actor.id,
                 "reviewedAt": now,
                 "updatedAt": now,
-            },
+            }
+            req_updates = (
+                {
+                    "status": new_status,
+                    "reviewedBy": actor.id,
+                    "reviewedAt": now,
+                    "updatedAt": now,
+                }
+                if req_doc is not None
+                else None
+            )
+            return user_updates, req_updates
+
+        updated = self.repo.review_user_atomic(
+            target_user_id,
+            f"req_{target_user_id}",
+            _processor,
         )
         self._sync_claims(updated)
         self.notifications.notify(
@@ -336,18 +600,95 @@ class AuthAndMemberService:
         )
         return UserOut(**updated)
 
+    def review_committee_member(
+        self, actor: UserOut, target_member_id: str, approve: bool
+    ) -> UserOut:
+        self._assert_building_admin(actor)
+        if target_member_id == actor.id:
+            raise ForbiddenError("You cannot modify your own role or approval status.")
+        now = utcnow()
+        new_status = ApprovalStatus.APPROVED.value if approve else ApprovalStatus.REJECTED.value
+
+        def _processor(
+            target: Optional[Dict[str, Any]],
+            req_doc: Optional[Dict[str, Any]],
+        ) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+            if target is None:
+                raise NotFoundError("Committee member record not found.")
+            if target["societyId"] != actor.societyId:
+                raise ForbiddenError("Cross-society access denied.")
+            if target["role"] != UserRole.COMMITTEE.value:
+                raise BadRequestError("Only committee member registrations can be reviewed here.")
+            if target["approvalStatus"] != ApprovalStatus.PENDING.value:
+                raise ConflictError(
+                    f"Committee approval request has already been processed as '{target['approvalStatus']}'."
+                )
+            user_updates = {
+                "approvalStatus": new_status,
+                "canVerifyResidents": bool(approve),
+                "canManageCommittee": False,
+                "isSocietyAdmin": False,
+                "reviewedBy": actor.id,
+                "reviewedAt": now,
+                "updatedAt": now,
+            }
+            req_updates = (
+                {
+                    "status": new_status,
+                    "reviewedBy": actor.id,
+                    "reviewedAt": now,
+                    "updatedAt": now,
+                }
+                if req_doc is not None
+                else None
+            )
+            return user_updates, req_updates
+
+        updated = self.repo.review_user_atomic(
+            target_member_id,
+            f"req_{target_member_id}",
+            _processor,
+        )
+        self._sync_claims(updated)
+        self.notifications.notify(
+            society_id=actor.societyId,
+            notif_type="approval",
+            title="Committee Membership Approved" if approve else "Committee Membership Update",
+            body=(
+                "Your committee membership has been approved by the Building Admin. "
+                "You now have access to the Committee Dashboard and resident verification."
+                if approve
+                else "Your committee membership request was declined by the Building Admin."
+            ),
+            target_user_id=target_member_id,
+            reference_id=target_member_id,
+        )
+        return UserOut(**updated)
+
     def list_committee(self, actor: UserOut) -> List[UserOut]:
-        return [
+        order = {
+            ApprovalStatus.PENDING.value: 0,
+            ApprovalStatus.APPROVED.value: 1,
+            ApprovalStatus.REJECTED.value: 2,
+        }
+        members = [
             UserOut(**u)
             for u in self.repo.list_by_society("users", actor.societyId)
             if u.get("role") == UserRole.COMMITTEE.value
         ]
+        members.sort(key=lambda u: (0 if u.isSocietyAdmin else 1, order.get(u.approvalStatus.value, 9)))
+        return members
 
     def add_committee_member(
         self, actor: UserOut, payload: AddCommitteeMemberRequest
     ) -> UserOut:
+        society_doc = self._assert_building_admin(actor)
+        try:
+            designation = normalize_committee_designation(payload.designation)
+        except ValueError as exc:
+            raise BadRequestError(str(exc)) from exc
+
         self._ensure_unique_credentials(payload.email, payload.phone)
-        society_doc = self.repo.get_doc("societies", actor.societyId) or {}
         wings = society_doc.get("wings") or []
         resolved_wing = (
             payload.wing.strip()
@@ -371,10 +712,11 @@ class AuthAndMemberService:
             "wing": resolved_wing,
             "role": UserRole.COMMITTEE.value,
             "approvalStatus": ApprovalStatus.APPROVED.value,
-            "designation": payload.designation.strip() or "Committee Member",
-            "isSocietyAdmin": payload.canManageCommittee,
-            "canVerifyResidents": payload.canVerifyResidents,
-            "canManageCommittee": payload.canManageCommittee,
+            "designation": designation,
+            "residentCode": None,
+            "isSocietyAdmin": False,
+            "canVerifyResidents": True,
+            "canManageCommittee": False,
             "preferredLanguage": "english",
             "fcmTokens": [],
             "reviewedBy": actor.id,
@@ -390,6 +732,14 @@ class AuthAndMemberService:
     def promote_resident(
         self, actor: UserOut, resident_id: str, payload: PromoteResidentRequest
     ) -> UserOut:
+        self._assert_building_admin(actor)
+        if resident_id == actor.id:
+            raise ForbiddenError("You cannot modify your own role.")
+        try:
+            designation = normalize_committee_designation(payload.designation)
+        except ValueError as exc:
+            raise BadRequestError(str(exc)) from exc
+
         target = self.repo.get_doc("users", resident_id)
         if target is None:
             raise NotFoundError("Resident not found.")
@@ -403,10 +753,10 @@ class AuthAndMemberService:
             resident_id,
             {
                 "role": UserRole.COMMITTEE.value,
-                "designation": payload.designation.strip() or "Committee Member",
-                "isSocietyAdmin": payload.canManageCommittee,
-                "canVerifyResidents": payload.canVerifyResidents,
-                "canManageCommittee": payload.canManageCommittee,
+                "designation": designation,
+                "isSocietyAdmin": False,
+                "canVerifyResidents": True,
+                "canManageCommittee": False,
                 "updatedAt": utcnow(),
             },
         )
@@ -419,30 +769,28 @@ class AuthAndMemberService:
         member_id: str,
         payload: UpdateCommitteePermissionsRequest,
     ) -> UserOut:
+        society_doc = self._assert_building_admin(actor)
+        if member_id == actor.id:
+            raise ForbiddenError("You cannot modify your own role or permissions.")
         target = self.repo.get_doc("users", member_id)
         if target is None or target["role"] != UserRole.COMMITTEE.value:
             raise NotFoundError("Committee member not found.")
         if target["societyId"] != actor.societyId:
             raise ForbiddenError("Cross-society access denied.")
+        if target["approvalStatus"] != ApprovalStatus.APPROVED.value:
+            raise BadRequestError("Committee member must be approved before updating permissions.")
 
-        if target.get("canManageCommittee") and not payload.canManageCommittee:
-            admins = [
-                u
-                for u in self.repo.list_by_society("users", actor.societyId)
-                if u.get("role") == UserRole.COMMITTEE.value and u.get("canManageCommittee")
-            ]
-            if len(admins) <= 1:
-                raise BadRequestError(
-                    "At least one committee administrator must retain management access."
-                )
+        building_admin_id = society_doc.get("buildingAdminId") or society_doc.get("createdByUserId")
+        if member_id == building_admin_id and not payload.canManageCommittee:
+            raise BadRequestError("Building Admin must retain building management access.")
 
         updated = self.repo.update_doc(
             "users",
             member_id,
             {
                 "canVerifyResidents": payload.canVerifyResidents,
-                "canManageCommittee": payload.canManageCommittee,
-                "isSocietyAdmin": payload.canManageCommittee,
+                "canManageCommittee": False if member_id != building_admin_id else payload.canManageCommittee,
+                "isSocietyAdmin": member_id == building_admin_id,
                 "updatedAt": utcnow(),
             },
         )

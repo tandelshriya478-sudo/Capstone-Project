@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../services/society_backend.dart';
@@ -27,9 +28,10 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
   final _adminNameCtrl = TextEditingController();
   final _adminEmailCtrl = TextEditingController();
   final _adminPhoneCtrl = TextEditingController();
-  final _designationCtrl = TextEditingController(text: 'Committee Admin');
+  final _designationCtrl = TextEditingController(text: 'Building Admin');
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
+  final List<InitialCommitteeMemberDraft> _committeeMembers = [];
 
   bool _obscurePassword = true;
 
@@ -64,6 +66,7 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
         adminPhone: _adminPhoneCtrl.text,
         designation: _designationCtrl.text,
         password: _passwordCtrl.text,
+        committeeMembers: _committeeMembers,
       );
 
       if (!mounted) return;
@@ -139,6 +142,17 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
                 ),
               ),
               const SizedBox(height: 10),
+              if (result.committeeMembers.isNotEmpty) ...[
+                Text(
+                  '${result.committeeMembers.length} committee member(s) added with Pending Approval status. You can approve them in Residents & Committee Access.',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               const Text(
                 'Share this Society ID with residents so they can register under your society.',
                 style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
@@ -342,6 +356,95 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
                         ),
                       ),
                       const SizedBox(height: 20),
+                      const Divider(height: 24),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Add Committee Members (Optional)',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.navyPrimary,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Added members start with Pending Approval status until you approve them.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            onPressed: _showAddCommitteeMemberDialog,
+                            icon: const Icon(Icons.person_add_alt_1_rounded,
+                                size: 18),
+                            label: const Text('Add Member'),
+                          ),
+                        ],
+                      ),
+                      if (_committeeMembers.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        ..._committeeMembers.asMap().entries.map((entry) {
+                          final idx = entry.key;
+                          final member = entry.value;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: AppTheme.scaffoldBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppTheme.borderLight),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${member.name} • ${member.designation}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                          color: AppTheme.navyPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${member.email} • ${member.phone} (Pending Approval)',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppTheme.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Remove',
+                                  onPressed: () => setState(
+                                    () => _committeeMembers.removeAt(idx),
+                                  ),
+                                  icon: const Icon(Icons.close_rounded,
+                                      size: 18, color: AppTheme.danger),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
+                      const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: _submitSocietyRegistration,
                         child: const Text('Register Society & Create Admin'),
@@ -377,6 +480,113 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAddCommitteeMemberDialog() async {
+    final dlgKey = GlobalKey<FormState>();
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final flatCtrl = TextEditingController();
+    final pwdCtrl = TextEditingController();
+    String selectedDesignation = AppConstants.committeeDesignations.first;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Add Committee Member'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: dlgKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameCtrl,
+                    validator: (v) =>
+                        Validators.requiredField(v, 'Member name'),
+                    decoration: const InputDecoration(labelText: 'Full Name *'),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedDesignation,
+                    isExpanded: true,
+                    decoration:
+                        const InputDecoration(labelText: 'Designation *'),
+                    items: AppConstants.committeeDesignations
+                        .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        setDlg(() => selectedDesignation = v);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    validator: Validators.email,
+                    decoration:
+                        const InputDecoration(labelText: 'Email Address *'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    validator: Validators.phone,
+                    decoration:
+                        const InputDecoration(labelText: 'Mobile Number *'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: flatCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Flat Number (Optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: pwdCtrl,
+                    obscureText: true,
+                    validator: Validators.password,
+                    decoration: const InputDecoration(labelText: 'Password *'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!(dlgKey.currentState?.validate() ?? false)) return;
+                setState(() {
+                  _committeeMembers.add(
+                    InitialCommitteeMemberDraft(
+                      name: nameCtrl.text.trim(),
+                      email: emailCtrl.text.trim(),
+                      phone: phoneCtrl.text.trim(),
+                      designation: selectedDesignation,
+                      flatNumber: flatCtrl.text.trim().isEmpty
+                          ? null
+                          : flatCtrl.text.trim(),
+                      password: pwdCtrl.text,
+                    ),
+                  );
+                });
+                Navigator.pop(ctx);
+              },
+              child: const Text('Add'),
+            ),
+          ],
         ),
       ),
     );

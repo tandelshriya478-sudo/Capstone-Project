@@ -11,6 +11,7 @@ class UserModel {
   final UserRole role;
   final ApprovalStatus approvalStatus;
   final String? designation;
+  final String? residentCode;
   final bool isSocietyAdmin;
   final bool canVerifyResidents;
   final bool canManageCommittee;
@@ -26,6 +27,7 @@ class UserModel {
     required this.role,
     this.approvalStatus = ApprovalStatus.approved,
     this.designation,
+    this.residentCode,
     this.isSocietyAdmin = false,
     this.canVerifyResidents = false,
     this.canManageCommittee = false,
@@ -44,6 +46,7 @@ class UserModel {
     UserRole? role,
     ApprovalStatus? approvalStatus,
     String? designation,
+    String? residentCode,
     bool? isSocietyAdmin,
     bool? canVerifyResidents,
     bool? canManageCommittee,
@@ -59,6 +62,7 @@ class UserModel {
       role: role ?? this.role,
       approvalStatus: approvalStatus ?? this.approvalStatus,
       designation: designation ?? this.designation,
+      residentCode: residentCode ?? this.residentCode,
       isSocietyAdmin: isSocietyAdmin ?? this.isSocietyAdmin,
       canVerifyResidents: canVerifyResidents ?? this.canVerifyResidents,
       canManageCommittee: canManageCommittee ?? this.canManageCommittee,
@@ -76,6 +80,7 @@ class UserModel {
         'role': role.name,
         'approvalStatus': approvalStatus.name,
         'designation': designation,
+        'residentCode': residentCode,
         'isSocietyAdmin': isSocietyAdmin,
         'canVerifyResidents': canVerifyResidents,
         'canManageCommittee': canManageCommittee,
@@ -99,6 +104,7 @@ class UserModel {
           orElse: () => ApprovalStatus.approved,
         ),
         designation: json['designation'] as String?,
+        residentCode: json['residentCode'] as String?,
         isSocietyAdmin: (json['isSocietyAdmin'] as bool?) ?? false,
         canVerifyResidents: (json['canVerifyResidents'] as bool?) ?? false,
         canManageCommittee: (json['canManageCommittee'] as bool?) ?? false,

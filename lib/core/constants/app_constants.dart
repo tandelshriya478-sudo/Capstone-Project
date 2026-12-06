@@ -16,6 +16,13 @@ class AppConstants {
   static const String societyName = 'Azure Heights Co-op Housing Society';
   static const String societyAddress = 'Sector 18, Kharghar, Navi Mumbai - 410210';
   static const String societyRegNo = 'MH/NM/HSG/2021/48291';
+  static const List<String> committeeDesignations = [
+    'Chairman',
+    'Vice Chairman',
+    'Secretary',
+    'Treasurer',
+    'Committee Member',
+  ];
 
   // Firebase Firestore collection names
   static const String colSocieties = 'societies';
@@ -51,6 +58,7 @@ class AppConstants {
   static const String aiBaseUrlPlaceholder = apiBaseUrl;
   static const String apiAuthRegisterSociety = '/api/v1/auth/register-society';
   static const String apiAuthRegisterResident = '/api/v1/auth/register-resident';
+  static const String apiAuthResidentCodeLogin = '/api/v1/auth/resident-code-login';
   static const String apiAuthSessionSync = '/api/v1/auth/session-sync';
   static const String apiAnnouncements = '/api/v1/announcements';
   static const String apiComplaints = '/api/v1/complaints';

@@ -45,28 +45,36 @@ service cloud.firestore {
       return isCommittee(societyId) && requester().canManageCommittee == true;
     }
 
+    function isBuildingAdmin(societyId) {
+      return isCommittee(societyId)
+        && requester().isSocietyAdmin == true
+        && requester().canManageCommittee == true
+        && exists(/databases/$(database)/documents/societies/$(societyId))
+        && get(/databases/$(database)/documents/societies/$(societyId)).data.buildingAdminId == request.auth.uid;
+    }
+
     function societyIdUnchanged() {
       return request.resource.data.societyId == resource.data.societyId;
     }
 
     // ------------------------------------------------------------------
-    // Societies
-    // Note: Society creation is performed via FastAPI + Firebase Admin SDK
-    // to guarantee atomic unique Society ID generation + initial admin creation.
-    // Signed-in users may fetch a specific society by ID for registration check,
-    // while bulk listing of all societies is denied to prevent enumeration.
+    // Societies / Buildings
+    // Note: Building creation is performed via FastAPI + Firebase Admin SDK
+    // to guarantee atomic unique Society ID generation, buildingAdminId,
+    // and initial pending committee member records.
     // ------------------------------------------------------------------
     match /societies/{societyId} {
       allow get: if isSignedIn();
       allow list: if false;
       allow create, delete: if false;
-      allow update: if canManageCommittee(societyId)
+      allow update: if isBuildingAdmin(societyId)
         && request.resource.data.id == resource.data.id
+        && request.resource.data.buildingAdminId == resource.data.buildingAdminId
         && request.resource.data.createdByUserId == resource.data.createdByUserId;
     }
 
     // ------------------------------------------------------------------
-    // Users (Residents & Committee Members)
+    // Users (Residents, Pending/Approved Committee Members & Building Admin)
     // ------------------------------------------------------------------
     match /users/{userId} {
       allow get: if isSignedIn() && (
@@ -90,25 +98,84 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/societies/$(request.resource.data.societyId));
 
       allow update: if (
-        // 1. User updating non-privilege profile fields only
+        // 1. User updating non-privilege profile fields only (never role or approvalStatus)
         isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['name', 'phone', 'preferredLanguage', 'fcmTokens', 'updatedAt'])
       ) || (
-        // 2. Authorized committee reviewer approving/rejecting resident in own society
+        // 2. Approved committee member or Building Admin approving/rejecting pending resident
         canVerifyResidents(resource.data.societyId)
         && societyIdUnchanged()
         && resource.data.role == 'resident'
         && request.resource.data.role == 'resident'
+        && resource.data.approvalStatus == 'pending'
+        && request.resource.data.approvalStatus in ['approved', 'rejected']
+        && request.resource.data.isSocietyAdmin == false
+        && request.resource.data.canVerifyResidents == false
+        && request.resource.data.canManageCommittee == false
         && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['approvalStatus', 'reviewedBy', 'reviewedAt', 'updatedAt'])
-        && request.resource.data.approvalStatus in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == request.auth.uid
       ) || (
-        // 3. Committee Admin managing committee permissions/promotion within same society
-        canManageCommittee(resource.data.societyId)
+        // 3. Building Admin ONLY approving/rejecting pending committee members or managing committee
+        isBuildingAdmin(resource.data.societyId)
+        && userId != request.auth.uid
         && societyIdUnchanged()
+        && request.resource.data.isSocietyAdmin == false
+        && request.resource.data.canManageCommittee == false
+        && (
+          (
+            resource.data.role == 'committee'
+            && request.resource.data.role == 'committee'
+            && resource.data.approvalStatus == 'pending'
+            && request.resource.data.approvalStatus in ['approved', 'rejected']
+            && request.resource.data.canVerifyResidents == (request.resource.data.approvalStatus == 'approved')
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['approvalStatus', 'canVerifyResidents', 'canManageCommittee', 'isSocietyAdmin', 'reviewedBy', 'reviewedAt', 'updatedAt'])
+            && request.resource.data.reviewedBy == request.auth.uid
+          ) || (
+            resource.data.approvalStatus == 'approved'
+            && request.resource.data.approvalStatus == 'approved'
+            && request.resource.data.role == 'committee'
+          )
+        )
       );
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Approval Requests (Atomic Resident & Committee Verification Queue)
+    // ------------------------------------------------------------------
+    match /approval_requests/{requestId} {
+      allow get, list: if (
+        sameSociety(resource.data.societyId)
+        && (isCommittee(resource.data.societyId) || resource.data.userId == request.auth.uid)
+      ) || (
+        isSignedIn() && resource.data.userId == request.auth.uid
+      );
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requestType == 'resident'
+        && requesterExists()
+        && requester().societyId == request.resource.data.societyId
+        && exists(/databases/$(database)/documents/societies/$(request.resource.data.societyId));
+
+      allow update: if resource.data.status == 'pending'
+        && societyIdUnchanged()
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.requestType == resource.data.requestType
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'updatedAt'])
+        && (
+          (resource.data.requestType == 'resident' && canVerifyResidents(resource.data.societyId))
+          || (resource.data.requestType == 'committee' && isBuildingAdmin(resource.data.societyId))
+        );
 
       allow delete: if false;
     }
