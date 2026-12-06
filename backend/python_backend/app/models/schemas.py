@@ -46,6 +46,11 @@ def normalize_committee_designation(raw: Optional[str]) -> str:
     return matched
 
 
+class OwnershipStatus(str, Enum):
+    OWNER = "owner"
+    TENANT = "tenant"
+
+
 class DocumentType(str, Enum):
     MOM = "mom"
     AGM = "agm"
@@ -119,6 +124,7 @@ class SocietyOut(BaseModel):
     regNo: Optional[str] = None
     buildingCount: Optional[int] = None
     wings: List[str] = Field(default_factory=list)
+    committeeInviteCode: str = ""
     openingBalance: float = 0.0
     baseFlats: int = 0
     baseResidents: int = 0
@@ -148,8 +154,10 @@ class UserOut(BaseModel):
     wing: str
     role: UserRole
     approvalStatus: ApprovalStatus
+    ownershipStatus: Optional[OwnershipStatus] = None
     designation: Optional[str] = None
     residentCode: Optional[str] = None
+    requestedPosition: Optional[str] = None
     isSocietyAdmin: bool = False
     canVerifyResidents: bool = False
     canManageCommittee: bool = False
@@ -193,7 +201,32 @@ class ResidentRegisterRequest(BaseModel):
     wing: Optional[str] = None
     flatNumber: str = Field(..., min_length=1, max_length=30)
     residentCode: Optional[str] = Field(default=None, max_length=40)
+    ownershipStatus: OwnershipStatus = OwnershipStatus.OWNER
     password: str = Field(..., min_length=6, max_length=128)
+
+
+class VerifyInviteRequest(BaseModel):
+    societyId: str = Field(..., min_length=3, max_length=32)
+    inviteCode: str = Field(..., min_length=3, max_length=32)
+
+
+class CommitteeApplicantRegisterRequest(BaseModel):
+    societyId: str = Field(..., min_length=3, max_length=32)
+    inviteCode: str = Field(..., min_length=3, max_length=32)
+    name: str = Field(..., min_length=2, max_length=120)
+    email: EmailStr
+    phone: str = Field(..., min_length=7, max_length=20)
+    flatNumber: str = Field(..., min_length=1, max_length=30)
+    wing: Optional[str] = None
+    requestedPosition: str = Field(default="Committee Member", max_length=80)
+    password: str = Field(..., min_length=6, max_length=128)
+
+
+class CommitteeApplicantReviewRequest(BaseModel):
+    approve: bool
+    assignedDesignation: Optional[str] = None
+    canVerifyResidents: bool = True
+    canManageCommittee: bool = False
 
 
 class RegisterSocietyResponse(BaseModel):

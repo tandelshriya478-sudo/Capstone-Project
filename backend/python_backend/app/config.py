@@ -27,6 +27,8 @@ class Settings(BaseSettings):
         default="http://localhost:3000,http://localhost:8080,http://localhost:5000,http://127.0.0.1:8000",
         alias="CORS_ORIGINS",
     )
+    cors_origin_regex: str | None = Field(default=None, alias="CORS_ORIGIN_REGEX")
+    serve_web_dir: str | None = Field(default=None, alias="SERVE_WEB_DIR")
 
     firebase_backend_mode: str = Field(default="auto", alias="FIREBASE_BACKEND_MODE")
     firebase_service_account_path: str | None = Field(

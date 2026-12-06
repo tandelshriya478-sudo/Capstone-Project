@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import secrets
 import uuid
 from typing import Iterable, List
 
@@ -65,3 +66,11 @@ def generate_resident_code(
         if candidate not in existing:
             return candidate
         seq += 1
+
+
+def generate_committee_invite_code(society_id: str) -> str:
+    """Generate a committee invitation code prefixed by society initials."""
+    chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    prefix = re.sub(r"[^A-Z0-9]", "", society_id.upper())[:4] or "SOC"
+    suffix = "".join(secrets.choice(chars) for _ in range(4))
+    return f"{prefix}-CMT-{suffix}"

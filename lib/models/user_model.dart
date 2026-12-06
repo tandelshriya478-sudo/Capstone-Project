@@ -10,8 +10,10 @@ class UserModel {
   final String wing;
   final UserRole role;
   final ApprovalStatus approvalStatus;
+  final OwnershipStatus? ownershipStatus;
   final String? designation;
   final String? residentCode;
+  final String? requestedPosition;
   final bool isSocietyAdmin;
   final bool canVerifyResidents;
   final bool canManageCommittee;
@@ -26,14 +28,18 @@ class UserModel {
     required this.wing,
     required this.role,
     this.approvalStatus = ApprovalStatus.approved,
+    this.ownershipStatus,
     this.designation,
     this.residentCode,
+    this.requestedPosition,
     this.isSocietyAdmin = false,
     this.canVerifyResidents = false,
     this.canManageCommittee = false,
   });
 
   bool get isApproved => approvalStatus == ApprovalStatus.approved;
+  bool get isCommitteeApplicant =>
+      requestedPosition != null && role != UserRole.committee;
 
   UserModel copyWith({
     String? id,
@@ -45,8 +51,11 @@ class UserModel {
     String? wing,
     UserRole? role,
     ApprovalStatus? approvalStatus,
+    OwnershipStatus? ownershipStatus,
     String? designation,
     String? residentCode,
+    String? requestedPosition,
+    bool clearRequestedPosition = false,
     bool? isSocietyAdmin,
     bool? canVerifyResidents,
     bool? canManageCommittee,
@@ -61,8 +70,12 @@ class UserModel {
       wing: wing ?? this.wing,
       role: role ?? this.role,
       approvalStatus: approvalStatus ?? this.approvalStatus,
+      ownershipStatus: ownershipStatus ?? this.ownershipStatus,
       designation: designation ?? this.designation,
       residentCode: residentCode ?? this.residentCode,
+      requestedPosition: clearRequestedPosition
+          ? null
+          : (requestedPosition ?? this.requestedPosition),
       isSocietyAdmin: isSocietyAdmin ?? this.isSocietyAdmin,
       canVerifyResidents: canVerifyResidents ?? this.canVerifyResidents,
       canManageCommittee: canManageCommittee ?? this.canManageCommittee,
@@ -79,8 +92,10 @@ class UserModel {
         'wing': wing,
         'role': role.name,
         'approvalStatus': approvalStatus.name,
+        'ownershipStatus': ownershipStatus?.name,
         'designation': designation,
         'residentCode': residentCode,
+        'requestedPosition': requestedPosition,
         'isSocietyAdmin': isSocietyAdmin,
         'canVerifyResidents': canVerifyResidents,
         'canManageCommittee': canManageCommittee,
@@ -103,8 +118,15 @@ class UserModel {
           (s) => s.name == json['approvalStatus'],
           orElse: () => ApprovalStatus.approved,
         ),
+        ownershipStatus: json['ownershipStatus'] == null
+            ? null
+            : OwnershipStatus.values.firstWhere(
+                (o) => o.name == json['ownershipStatus'],
+                orElse: () => OwnershipStatus.owner,
+              ),
         designation: json['designation'] as String?,
         residentCode: json['residentCode'] as String?,
+        requestedPosition: json['requestedPosition'] as String?,
         isSocietyAdmin: (json['isSocietyAdmin'] as bool?) ?? false,
         canVerifyResidents: (json['canVerifyResidents'] as bool?) ?? false,
         canManageCommittee: (json['canManageCommittee'] as bool?) ?? false,

@@ -457,3 +457,68 @@ def test_building_admin_committee_approvals_resident_code_and_atomic_conflict(cl
         == "rejected"
     )
 
+
+def test_committee_invite_code_and_applicant_approval_flow(client):
+    soc = _register_society(client, "Lotus Crest CHS", "lotus@example.com", "9844440001")
+    soc_id = soc["society"]["id"]
+    invite_code = soc["society"]["committeeInviteCode"]
+    admin_uid = soc["firebaseUid"]
+    assert invite_code.endswith(invite_code[-4:]) and "-CMT-" in invite_code
+
+    # Public endpoint must NOT expose committeeInviteCode
+    pub = client.get(f"/api/v1/societies/{soc_id}/public").json()
+    assert "committeeInviteCode" not in pub
+
+    # Wrong invite code fails with INVALID_INVITE_CODE
+    bad_inv = client.post(
+        "/api/v1/societies/verify-invite",
+        json={"societyId": soc_id, "inviteCode": "BAD-CODE"},
+    )
+    assert bad_inv.status_code == 400
+    assert bad_inv.json()["detail"]["code"] == "INVALID_INVITE_CODE"
+
+    # Correct invite code validates and lets applicant apply (starts pending, NOT committee)
+    app_resp = client.post(
+        "/api/v1/auth/register-committee",
+        json={
+            "societyId": soc_id,
+            "inviteCode": invite_code,
+            "name": "Nikhil Rao",
+            "email": "nikhil@example.com",
+            "phone": "9844440002",
+            "flatNumber": "B-301",
+            "requestedPosition": "Treasurer",
+            "password": "Password@123",
+        },
+    )
+    assert app_resp.status_code == 201
+    app_uid = app_resp.json()["firebaseUid"]
+    assert app_resp.json()["user"]["role"] == "resident"
+    assert app_resp.json()["user"]["approvalStatus"] == "pending"
+    assert app_resp.json()["user"]["requestedPosition"] == "Treasurer"
+
+    # Admin lists applicant & approves -> becomes committee Treasurer
+    applicants = client.get(
+        "/api/v1/members/committee-applicants",
+        headers=auth_headers(admin_uid),
+    ).json()
+    assert len(applicants) == 1
+    assert applicants[0]["id"] == app_uid
+
+    approved = client.post(
+        f"/api/v1/members/committee-applicants/{app_uid}/review",
+        headers=auth_headers(admin_uid),
+        json={"approve": True, "canVerifyResidents": True, "canManageCommittee": False},
+    )
+    assert approved.status_code == 200
+    assert approved.json()["role"] == "committee"
+    assert approved.json()["approvalStatus"] == "approved"
+    assert approved.json()["designation"] == "Treasurer"
+
+    # Regenerating invite code invalidates the old code
+    regen = client.post(
+        "/api/v1/societies/current/regenerate-invite-code",
+        headers=auth_headers(admin_uid),
+    )
+    assert regen.status_code == 200
+    assert regen.json()["committeeInviteCode"] != invite_code

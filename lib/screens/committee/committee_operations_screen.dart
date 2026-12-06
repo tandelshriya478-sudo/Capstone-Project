@@ -18,7 +18,8 @@ class CommitteeOperationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
     final s = state.strings;
-    final pendingResidents = state.pendingResidentsCount;
+    final pendingResidents =
+        state.pendingResidentsCount + state.pendingCommitteeCount;
     final pendingWorkers =
         state.domesticWorkers.where((w) => !w.isVerified).length;
     final pendingProperties =

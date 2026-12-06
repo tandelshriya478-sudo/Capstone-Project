@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: societyai-backend
+    runtime: python
+    rootDir: backend/python_backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: APP_ENV
+        value: development
+      - key: FIREBASE_BACKEND_MODE
+        value: auto
+      - key: CORS_ORIGIN_REGEX
+        value: ^https?://.*$

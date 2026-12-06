@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Request
 
 from app.database.firebase_client import FirebaseService
 from app.models.schemas import (
+    CommitteeApplicantRegisterRequest,
     LocalLoginRequest,
     ProfileUpdateRequest,
     RegisterResidentResponse,
@@ -68,6 +69,20 @@ def register_resident(
         society=society,
         firebaseUid=uid,
         message=f"Registration submitted for {society.name}. Pending committee approval.",
+    )
+
+
+@router.post("/register-committee", response_model=RegisterResidentResponse, status_code=201)
+def register_committee_applicant(
+    payload: CommitteeApplicantRegisterRequest,
+    service: AuthAndMemberService = Depends(_auth_service),
+) -> RegisterResidentResponse:
+    user, society, uid = service.register_committee_applicant(payload)
+    return RegisterResidentResponse(
+        user=user,
+        society=society,
+        firebaseUid=uid,
+        message=f"Committee request submitted for {society.name}. Pending administrator approval.",
     )
 
 

@@ -5,6 +5,7 @@ class SocietyModel {
   final int? buildingCount;
   final List<String> wings;
   final String buildingAdminId;
+  final String committeeInviteCode;
   final String createdByUserId;
   final DateTime createdAt;
 
@@ -15,6 +16,7 @@ class SocietyModel {
     this.buildingCount,
     this.wings = const [],
     String? buildingAdminId,
+    this.committeeInviteCode = '',
     required this.createdByUserId,
     required this.createdAt,
   }) : buildingAdminId = buildingAdminId ?? createdByUserId;
@@ -29,6 +31,23 @@ class SocietyModel {
     });
   }
 
+  SocietyModel copyWith({
+    String? buildingAdminId,
+    String? committeeInviteCode,
+  }) {
+    return SocietyModel(
+      id: id,
+      name: name,
+      address: address,
+      buildingCount: buildingCount,
+      wings: wings,
+      buildingAdminId: buildingAdminId ?? this.buildingAdminId,
+      committeeInviteCode: committeeInviteCode ?? this.committeeInviteCode,
+      createdByUserId: createdByUserId,
+      createdAt: createdAt,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -36,6 +55,7 @@ class SocietyModel {
         'buildingCount': buildingCount,
         'wings': wings,
         'buildingAdminId': buildingAdminId,
+        'committeeInviteCode': committeeInviteCode,
         'createdByUserId': createdByUserId,
         'createdAt': createdAt.toIso8601String(),
       };
@@ -52,6 +72,8 @@ class SocietyModel {
               .toList() ??
           const [],
       buildingAdminId: (json['buildingAdminId'] as String?) ?? creator,
+      committeeInviteCode:
+          (json['committeeInviteCode'] as String?) ?? '',
       createdByUserId: creator,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
