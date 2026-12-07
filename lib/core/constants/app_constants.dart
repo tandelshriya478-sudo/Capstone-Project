@@ -31,6 +31,7 @@ class AppConstants {
   // Firebase Firestore collection names
   static const String colSocieties = 'societies';
   static const String colUsers = 'users';
+  static const String colApprovalRequests = 'approval_requests';
   static const String colBuildingsFlats = 'buildings_flats';
   static const String colAnnouncements = 'announcements';
   static const String colDocuments = 'documents';
@@ -125,6 +126,7 @@ enum OwnershipStatus {
 
 enum CommitteePosition {
   chairman('Chairman'),
+  viceChairman('Vice Chairman'),
   secretary('Secretary'),
   treasurer('Treasurer'),
   member('Committee Member');

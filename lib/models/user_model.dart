@@ -1,3 +1,4 @@
+
 import '../../core/constants/app_constants.dart';
 
 class UserModel {
@@ -13,6 +14,8 @@ class UserModel {
   final OwnershipStatus? ownershipStatus;
   final String? designation;
   final String? residentCode;
+  final String? photoUrl;
+  final DateTime? createdAt;
   final String? requestedPosition;
   final bool isSocietyAdmin;
   final bool canVerifyResidents;
@@ -31,6 +34,8 @@ class UserModel {
     this.ownershipStatus,
     this.designation,
     this.residentCode,
+    this.photoUrl,
+    this.createdAt,
     this.requestedPosition,
     this.isSocietyAdmin = false,
     this.canVerifyResidents = false,
@@ -38,6 +43,8 @@ class UserModel {
   });
 
   bool get isApproved => approvalStatus == ApprovalStatus.approved;
+  bool get isPending => approvalStatus == ApprovalStatus.pending;
+  bool get isRejected => approvalStatus == ApprovalStatus.rejected;
   bool get isCommitteeApplicant =>
       requestedPosition != null && role != UserRole.committee;
 
@@ -54,6 +61,8 @@ class UserModel {
     OwnershipStatus? ownershipStatus,
     String? designation,
     String? residentCode,
+    String? photoUrl,
+    DateTime? createdAt,
     String? requestedPosition,
     bool clearRequestedPosition = false,
     bool? isSocietyAdmin,
@@ -73,6 +82,8 @@ class UserModel {
       ownershipStatus: ownershipStatus ?? this.ownershipStatus,
       designation: designation ?? this.designation,
       residentCode: residentCode ?? this.residentCode,
+      photoUrl: photoUrl ?? this.photoUrl,
+      createdAt: createdAt ?? this.createdAt,
       requestedPosition: clearRequestedPosition
           ? null
           : (requestedPosition ?? this.requestedPosition),
@@ -95,6 +106,8 @@ class UserModel {
         'ownershipStatus': ownershipStatus?.name,
         'designation': designation,
         'residentCode': residentCode,
+        'photoUrl': photoUrl,
+        if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
         'requestedPosition': requestedPosition,
         'isSocietyAdmin': isSocietyAdmin,
         'canVerifyResidents': canVerifyResidents,
@@ -126,6 +139,10 @@ class UserModel {
               ),
         designation: json['designation'] as String?,
         residentCode: json['residentCode'] as String?,
+        photoUrl: json['photoUrl'] as String?,
+        createdAt: json['createdAt'] == null
+            ? null
+            : DateTime.tryParse(json['createdAt'].toString()),
         requestedPosition: json['requestedPosition'] as String?,
         isSocietyAdmin: (json['isSocietyAdmin'] as bool?) ?? false,
         canVerifyResidents: (json['canVerifyResidents'] as bool?) ?? false,

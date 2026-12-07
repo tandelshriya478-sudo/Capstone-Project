@@ -231,8 +231,10 @@ class ApiClient {
   Future<List<Map<String, dynamic>>> listCommittee() =>
       getList('/api/v1/members/committee');
 
-  Future<Map<String, dynamic>> reviewCommitteeMember(String memberId, bool approve) =>
-      postJson('/api/v1/members/committee/$memberId/review', {'approve': approve});
+  Future<Map<String, dynamic>> reviewCommitteeMember(
+          String memberId, bool approve) =>
+      postJson('/api/v1/members/committee/$memberId/review',
+          {'approve': approve});
 
   Future<List<Map<String, dynamic>>> listApprovalRequests() =>
       getList('/api/v1/members/approval-requests');

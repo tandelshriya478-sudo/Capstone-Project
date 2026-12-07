@@ -20,10 +20,8 @@ class EmergencyContactsScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFB91C1C), Color(0xFFDC2626)],
-              ),
-              borderRadius: BorderRadius.circular(18),
+              color: AppTheme.danger,
+              borderRadius: BorderRadius.circular(AppTheme.radiusCard),
             ),
             child: Row(
               children: [
@@ -53,8 +51,8 @@ class EmergencyContactsScreen extends StatelessWidget {
                 const SizedBox(width: 8),
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFFB91C1C),
+                    backgroundColor: AppTheme.pureWhite,
+                    foregroundColor: AppTheme.danger,
                   ),
                   onPressed: () {
                     showDialog(
@@ -109,7 +107,7 @@ class EmergencyContactsScreen extends StatelessWidget {
                       child: Icon(
                         _iconForCategory(c.category),
                         color: c.category == 'Public Emergency'
-                            ? AppTheme.danger
+                            ? AppTheme.dangerTextColor(context)
                             : AppTheme.accentColor(context),
                       ),
                     ),
@@ -140,7 +138,7 @@ class EmergencyContactsScreen extends StatelessWidget {
                                 ? s.tr('active_24x7')
                                 : s.tr('office_hours'),
                             textColor: c.isAvailable24x7
-                                ? AppTheme.success
+                                ? AppTheme.successTextColor(context)
                                 : AppTheme.accentColor(context),
                             bgColor: c.isAvailable24x7
                                 ? AppTheme.softSuccessColor(context)

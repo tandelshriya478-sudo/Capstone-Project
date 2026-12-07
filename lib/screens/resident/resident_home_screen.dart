@@ -36,12 +36,8 @@ class ResidentHomeScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppTheme.navyDark, AppTheme.navyPrimary, AppTheme.navyLight],
-            ),
-            borderRadius: BorderRadius.circular(20),
+            gradient: AppTheme.heroGradient,
+            borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,16 +51,17 @@ class ResidentHomeScreen extends StatelessWidget {
                         Text(
                           '${s.hello}, ${user?.name.split(' ').first ?? s.tr('role_resident')}',
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
+                            fontFamily: AppTheme.fontHeading,
+                            color: AppTheme.pureWhite,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '$myFlat • ${state.currentSociety?.name ?? s.tr('society_name')}',
+                          '$myFlat • ${state.currentSociety?.name ?? s.tr('society_name')}${user?.residentCode != null && user!.residentCode!.isNotEmpty ? ' • ${user.residentCode!}' : ''}',
                           style: const TextStyle(
-                            color: AppTheme.skyLight,
+                            color: AppTheme.darkPrimary,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
                           ),
@@ -92,8 +89,8 @@ class ResidentHomeScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.11),
-                  borderRadius: BorderRadius.circular(14),
+                  color: AppTheme.pureWhite.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                 ),
                 child: Row(
                   children: [
@@ -306,20 +303,69 @@ class ResidentHomeScreen extends StatelessWidget {
               ),
             ),
         const SizedBox(height: 8),
+        if (user != null) ...[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.badge_outlined,
+                        size: 18, color: AppTheme.accentColor(context)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        s.tr('member_details'),
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.headingColor(context),
+                        ),
+                      ),
+                    ),
+                    StatusBadge(
+                      label: user.approvalStatus.label,
+                      textColor: AppTheme.successTextColor(context),
+                      bgColor: AppTheme.softSuccessColor(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${user.name} • Flat ${user.flatNumber}${user.wing != 'N/A' && user.wing.isNotEmpty ? ' (${user.wing})' : ''}',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.headingColor(context),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${state.currentSociety?.name ?? s.tr('society_name')} • ${user.phone} • ${user.email}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textSecondaryColor(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         AppCard(
           color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
-          borderColor: AppTheme.skyLight.withValues(alpha: 0.6),
+          borderColor: AppTheme.accentColor(context).withValues(alpha: 0.35),
           onTap: () => onSwitchTab(2),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppTheme.navyPrimary,
-                  borderRadius: BorderRadius.circular(14),
+                  color: AppTheme.primaryNavy,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                 ),
                 child: const Icon(Icons.smart_toy_rounded,
-                    color: AppTheme.skyLight, size: 26),
+                    color: AppTheme.pureWhite, size: 24),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -328,10 +374,10 @@ class ResidentHomeScreen extends StatelessWidget {
                   children: [
                     Text(
                       s.tr('ask_ai_title'),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.headingColor(context),
-                        fontSize: 15,
+                      style: AppTheme.headingStyle(
+                        context,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 2),

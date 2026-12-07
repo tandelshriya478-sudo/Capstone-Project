@@ -67,26 +67,25 @@ class _AccountsScreenState extends State<AccountsScreen>
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppTheme.navyDark, AppTheme.navyPrimary],
-              ),
-              borderRadius: BorderRadius.circular(18),
+              gradient: AppTheme.heroGradient,
+              borderRadius: BorderRadius.circular(AppTheme.radiusCard),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   s.tr('society_corpus_balance'),
-                  style:
-                      const TextStyle(color: AppTheme.skyLight, fontSize: 12.5),
+                  style: const TextStyle(
+                      color: AppTheme.darkPrimary, fontSize: 12.5),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   AppFormatters.currency(state.societyBalance),
                   style: const TextStyle(
-                    color: Colors.white,
+                    fontFamily: AppTheme.fontHeading,
+                    color: AppTheme.pureWhite,
                     fontSize: 24,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -137,7 +136,9 @@ class _AccountsScreenState extends State<AccountsScreen>
                               due.isPaid
                                   ? Icons.check_circle_rounded
                                   : Icons.receipt_long_rounded,
-                              color: due.isPaid ? AppTheme.success : AppTheme.warning,
+                              color: due.isPaid
+                                  ? AppTheme.successTextColor(context)
+                                  : AppTheme.warningTextColor(context),
                             ),
                           ),
                           const SizedBox(width: 12),

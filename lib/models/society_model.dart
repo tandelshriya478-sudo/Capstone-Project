@@ -72,10 +72,7 @@ class SocietyModel {
               .toList() ??
           const [],
       buildingAdminId: (json['buildingAdminId'] as String?) ?? creator,
-      committeeInviteCode:
-          (json['committeeInviteCode'] as String?) ?? '',
-      createdByUserId: creator,
-      createdAt: DateTime.parse(json['createdAt'] as String),
+committeeInviteCode: (json['committeeInviteCode'] as String?) ?? '',
     );
   }
 }

@@ -14,6 +14,7 @@ import 'package:society_management_app/screens/auth/pending_approval_screen.dart
 import 'package:society_management_app/screens/auth/register_screen.dart';
 import 'package:society_management_app/screens/auth/society_register_screen.dart';
 import 'package:society_management_app/screens/auth/welcome_screen.dart';
+import 'package:society_management_app/screens/committee/member_management_screen.dart';
 import 'package:society_management_app/services/ai_service.dart';
 import 'package:society_management_app/services/society_backend.dart';
 import 'package:society_management_app/services/society_state.dart';
@@ -610,7 +611,9 @@ void main() {
   });
 
   test(
-      'Building Admin, multi-designation pending committee, Resident Code login, and duplicate approval guard',
+
+      'Building Admin, multi-designation pending committee, Resident Code login, designation update, and duplicate approval guard',
+
       () {
     final state = SocietyState();
 
@@ -628,6 +631,7 @@ void main() {
           email: 'meera@oceanview.in',
           phone: '9833000002',
           designation: 'Chairman',
+          flatNumber: 'A-101',
           password: 'Password@123',
         ),
         InitialCommitteeMemberDraft(
@@ -635,6 +639,7 @@ void main() {
           email: 'dev@oceanview.in',
           phone: '9833000003',
           designation: 'Treasurer',
+          residentCode: 'RES-OVR001-B202',
           password: 'Password@123',
         ),
       ],
@@ -657,7 +662,9 @@ void main() {
     expect(pendingChairLogin.status, AuthStatus.pendingApproval);
     expect(state.isCommittee, isFalse);
 
-    // 3. Building Admin logs in, approves Chairman, rejects Treasurer
+
+    // 3. Building Admin logs in, approves Chairman, rejects Treasurer, updates Chairman designation
+
     state.loginWithCredentials(
       identifier: 'rakesh@oceanview.in',
       password: 'Password@123',
@@ -678,7 +685,9 @@ void main() {
       throwsA(isA<SocietyAccessException>()),
     );
 
-    // 4. Register resident & log in via Resident Code
+
+    // 4. Register residents & log in via Resident Code (Pending / Rejected / Approved)
+
     final residentReg = state.registerResident(
       name: 'Aditi Rao',
       email: 'aditi@oceanview.in',
@@ -688,14 +697,22 @@ void main() {
       flatNumber: 'A-102',
       password: 'Password@123',
     );
+    final rejectedResidentReg = state.registerResident(
+      name: 'Kunal Shah',
+      email: 'kunal@oceanview.in',
+      phone: '9833000011',
+      societyId: created.society.id,
+      wing: 'Wing B',
+      flatNumber: 'B-301',
+      password: 'Password@123',
+    );
     expect(residentReg.user.residentCode, isNotNull);
 
     final pendingCodeOutcome = state.loginWithResidentCode(
       residentCode: residentReg.user.residentCode!,
     );
     expect(pendingCodeOutcome.status, AuthStatus.pendingApproval);
-
-    // 5. Approved Chairman logs in: CANNOT approve committee members, CAN approve resident
+    // 5. Approved Chairman logs in: CANNOT approve committee members or permissions, CAN approve/reject resident
     state.loginWithCredentials(
       identifier: 'meera@oceanview.in',
       password: 'Password@123',
@@ -703,12 +720,24 @@ void main() {
     expect(state.isCommittee, isTrue);
     expect(state.isBuildingAdmin, isFalse);
     expect(state.canVerifyResidents, isTrue);
-
+    expect(
+      () => state.reviewCommitteeMember(memberId: treasurer.id, approve: true),
+      throwsA(isA<SocietyAccessException>()),
+    );
     final approvedRes = state.reviewResidentRegistration(
       userId: residentReg.user.id,
       approve: true,
     );
     expect(approvedRes.approvalStatus, ApprovalStatus.approved);
+
+
+
+    final rejectedRes = state.reviewResidentRegistration(
+      userId: rejectedResidentReg.user.id,
+      approve: false,
+    );
+    expect(rejectedRes.approvalStatus, ApprovalStatus.rejected);
+
 
     // Duplicate resident approval throws SocietyAccessException
     expect(
@@ -723,11 +752,87 @@ void main() {
     final okCodeOutcome = state.loginWithResidentCode(
       residentCode: residentReg.user.residentCode!,
     );
-    expect(okCodeOutcome.isAuthenticated, isTrue);
+        expect(okCodeOutcome.isAuthenticated, isTrue);
     expect(state.isApprovedResident, isTrue);
+
+    // Rejected resident logging in with Resident Code gets rejected outcome with fetched details
+    final rejectedCodeOutcome = state.loginWithResidentCode(
+      residentCode: rejectedResidentReg.user.residentCode!,
+    );
+    expect(rejectedCodeOutcome.status, AuthStatus.rejected);
+    expect(rejectedCodeOutcome.user?.id, rejectedResidentReg.user.id);
   });
 
-  testWidgets('LoginScreen supports Resident Code Login dialog', (tester) async {
+  
+
+testWidgets(
+    'SocietyRegisterScreen shows Building Admin message and allows adding/removing Committee Member Details',
+    (tester) async {
+  tester.view.physicalSize = const Size(900, 1200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+
+  final state = SocietyState();
+  await tester.pumpWidget(
+    StateScope(
+      state: state,
+      child: const MaterialApp(home: SocietyRegisterScreen()),
+    ),
+  );
+
+  await tester.enterText(find.byType(TextFormField).at(0), 'Silver Oak CHS');
+  await tester.enterText(find.byType(TextFormField).at(2), '2');
+  await tester.tap(find.text('Next: Administrator Account'));
+  await tester.pumpAndSettle();
+
+  expect(
+    find.text(
+        'You will automatically become the Building Admin of this building.'),
+    findsOneWidget,
+  );
+  expect(find.text('Committee Member Details'), findsOneWidget);
+
+  await tester.enterText(find.byType(TextFormField).at(0), 'Rohan Verma');
+  await tester.enterText(find.byType(TextFormField).at(1), 'rohan@silveroak.in');
+  await tester.enterText(find.byType(TextFormField).at(2), '9844000001');
+  await tester.enterText(find.byType(TextFormField).at(3), 'Admin@123');
+  await tester.enterText(find.byType(TextFormField).at(4), 'Admin@123');
+
+  await tester.tap(find.text('Add Member'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Add Member'));
+  await tester.pumpAndSettle();
+
+  expect(find.text('Committee Member #1'), findsOneWidget);
+  expect(find.text('Committee Member #2'), findsOneWidget);
+
+  await tester.ensureVisible(find.byIcon(Icons.delete_outline_rounded).last);
+  await tester.tap(find.byIcon(Icons.delete_outline_rounded).last);
+  await tester.pumpAndSettle();
+
+  expect(find.text('Committee Member #2'), findsNothing);
+
+  await tester.enterText(find.byType(TextFormField).at(5), 'Neha Kulkarni');
+  await tester.enterText(find.byType(TextFormField).at(6), 'neha@silveroak.in');
+  await tester.enterText(find.byType(TextFormField).at(7), '9844000002');
+  await tester.enterText(find.byType(TextFormField).at(8), 'A-301');
+  await tester.enterText(find.byType(TextFormField).at(9), 'Secret@123');
+
+  await tester.ensureVisible(find.text('Register Society'));
+  await tester.tap(find.text('Register Society'));
+  await tester.pumpAndSettle();
+
+  expect(find.text('SOC001'), findsOneWidget);
+  expect(
+    find.textContaining('1 committee member(s) registered as Pending Approval'),
+    findsOneWidget,
+  );
+  expect(state.isBuildingAdmin, isTrue);
+  expect(state.pendingCommitteeApprovalsCount, 1);
+});
+
+testWidgets('LoginScreen supports Resident Code Login for pending resident',
+    (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -754,4 +859,84 @@ void main() {
     expect(find.byType(PendingApprovalScreen), findsOneWidget);
     expect(find.text('RES-AHCHS001-C604'), findsOneWidget);
   });
+
+
+  testWidgets(
+      'MemberManagementScreen shows confirmation dialog on resident approval and enforces Committee vs Building Admin visibility',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final state = SocietyState();
+    final created = state.registerSociety(
+      societyName: 'Pine Crest CHS',
+      adminName: 'Amit Joshi',
+      adminEmail: 'amit@pinecrest.in',
+      adminPhone: '9855000001',
+      password: 'Password@123',
+      committeeMembers: const [
+        InitialCommitteeMemberDraft(
+          name: 'Kavita Rao',
+          email: 'kavita@pinecrest.in',
+          phone: '9855000002',
+          designation: 'Secretary',
+          password: 'Password@123',
+        ),
+      ],
+    );
+    final pendingMember = created.committeeMembers.first;
+    state.reviewCommitteeMember(memberId: pendingMember.id, approve: true);
+
+    state.registerResident(
+      name: 'Siddharth Menon',
+      email: 'sid@pinecrest.in',
+      phone: '9855000010',
+      societyId: created.society.id,
+      wing: 'Wing A',
+      flatNumber: 'A-504',
+      password: 'Password@123',
+    );
+
+    // Log in as non-admin approved committee member (Secretary)
+    state.loginWithCredentials(
+      identifier: 'kavita@pinecrest.in',
+      password: 'Password@123',
+    );
+    expect(state.isCommittee, isTrue);
+    expect(state.isBuildingAdmin, isFalse);
+
+    await tester.pumpWidget(
+      StateScope(
+        state: state,
+        child: const MaterialApp(home: MemberManagementScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Committee member CAN approve pending resident request via confirmation dialog
+    expect(find.text('Siddharth Menon'), findsOneWidget);
+    await tester.tap(find.text('Approve').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Approve Resident Request'), findsOneWidget);
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, 'Approve'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No Pending Resident Requests'), findsOneWidget);
+    expect(state.pendingResidentsCount, 0);
+
+    // Switch to Committee Requests tab -> regular committee member cannot approve/reject committee requests
+    await tester.ensureVisible(find.text('Committee Requests (0)'));
+    await tester.tap(find.text('Committee Requests (0)'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+          'Only the Building Admin can approve or reject committee member requests.'),
+      findsOneWidget,
+    );
+  });
+
 }

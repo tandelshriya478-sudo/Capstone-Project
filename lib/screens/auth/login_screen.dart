@@ -106,6 +106,8 @@ class _LoginScreenState extends State<LoginScreen> {
           MaterialPageRoute(
             builder: (_) => AuthStatusScreen(
               type: AuthStatusType.registrationRejected,
+              user: outcome.user,
+              society: outcome.society,
               customMessage: outcome.message,
             ),
           ),
@@ -244,8 +246,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           },
                           child: Text(
                             s.tr('forgot_password'),
-                            style: const TextStyle(
-                              color: AppTheme.skySecondary,
+                            style: TextStyle(
+                              color: AppTheme.accentColor(context),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -254,32 +256,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     if (_authError != null) ...[
                       const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.softDangerColor(context),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.error_outline_rounded,
-                              color: AppTheme.danger,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _authError!,
-                                style: const TextStyle(
-                                  color: AppTheme.danger,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      AppAlertBanner(
+                        message: _authError!,
+                        variant: AppAlertVariant.error,
                       ),
                     ],
                     const SizedBox(height: 12),
@@ -290,8 +269,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
-                      onPressed: _showResidentCodeLoginDialog,
-                      icon: const Icon(Icons.qr_code_rounded, size: 18),
+onPressed: _isSubmitting
+    ? null
+    : _showResidentCodeLoginDialog,
+icon: const Icon(Icons.badge_outlined, size: 18),
                       label: const Text('Login with Resident Code'),
                     ),
                   ],
@@ -305,10 +286,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Text(
                       'New to Society Management App?',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.headingColor(context),
+                      style: AppTheme.headingStyle(
+                        context,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -477,6 +458,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final codeKey = GlobalKey<FormState>();
     final codeCtrl = TextEditingController();
     String? dialogError;
+bool isChecking = false;
 
     await showDialog<void>(
       context: context,
@@ -490,7 +472,7 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Enter your Resident Code to fetch your details, submit an approval request, or access your Resident Dashboard.',
+'Enter your Resident Code to fetch your registered details, view approval status, or access your Resident Dashboard.',
                   style: TextStyle(fontSize: 13),
                 ),
                 const SizedBox(height: 12),
@@ -505,15 +487,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     prefixIcon: Icon(Icons.badge_outlined),
                   ),
                 ),
-                if (dialogError != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    dialogError!,
-                    style: const TextStyle(
-                      color: AppTheme.danger,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
+if (isChecking) ...[
+  const SizedBox(height: 12),
+  const LinearProgressIndicator(),
+],
+if (dialogError != null) ...[
+  const SizedBox(height: 8),
+  AppAlertBanner(
+    message: dialogError!,
+    variant: AppAlertVariant.error,
+  ),
+],
                   ),
                 ],
               ],
@@ -521,44 +505,66 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: isChecking ? null : () => Navigator.pop(ctx),
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () async {
-                if (!(codeKey.currentState?.validate() ?? false)) return;
-                final outcome = await StateScope.read(context)
-                    .loginWithResidentCodeAsync(residentCode: codeCtrl.text);
-                if (!ctx.mounted || !mounted) return;
-                switch (outcome.status) {
-                  case AuthStatus.authenticated:
-                    Navigator.pop(ctx);
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                        builder: (_) => const LanguageSelectionScreen(),
-                      ),
-                    );
-                    break;
-                  case AuthStatus.pendingApproval:
-                    Navigator.pop(ctx);
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => PendingApprovalScreen(
-                          user: outcome.user!,
-                          society: outcome.society!,
-                        ),
-                      ),
-                    );
-                    break;
-                  case AuthStatus.rejected:
-                  case AuthStatus.invalidCredentials:
-                    setDlg(() {
-                      dialogError =
-                          outcome.message ?? 'Invalid Resident Code.';
-                    });
-                    break;
-                }
-              },
+              onPressed: isChecking
+                  ? null
+                  : () async {
+                      if (!(codeKey.currentState?.validate() ?? false)) return;
+                      setDlg(() {
+                        dialogError = null;
+                        isChecking = true;
+                      });
+                      final outcome = await StateScope.read(context)
+                          .loginWithResidentCodeAsync(
+                        residentCode: codeCtrl.text,
+                      );
+                      if (!ctx.mounted || !mounted) return;
+                      setDlg(() => isChecking = false);
+
+                      switch (outcome.status) {
+                        case AuthStatus.authenticated:
+                          Navigator.pop(ctx);
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (_) => const LanguageSelectionScreen(),
+                            ),
+                          );
+                          break;
+                        case AuthStatus.pendingApproval:
+                          Navigator.pop(ctx);
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PendingApprovalScreen(
+                                user: outcome.user!,
+                                society: outcome.society!,
+                              ),
+                            ),
+                          );
+                          break;
+                        case AuthStatus.rejected:
+                          Navigator.pop(ctx);
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AuthStatusScreen(
+                                type: AuthStatusType.registrationRejected,
+                                user: outcome.user,
+                                society: outcome.society,
+                                customMessage: outcome.message,
+                              ),
+                            ),
+                          );
+                          break;
+                        case AuthStatus.invalidCredentials:
+                          setDlg(() {
+                            dialogError = outcome.message ??
+                                'Resident Code not found.';
+                          });
+                          break;
+                      }
+                    },
               child: const Text('Continue'),
             ),
           ],

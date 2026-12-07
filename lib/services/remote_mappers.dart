@@ -27,7 +27,10 @@ class RemoteMappers {
         buildingCount: (j['buildingCount'] as num?)?.toInt(),
         wings: (j['wings'] as List?)?.map((e) => e.toString()).toList() ??
             SocietyModel.generateWings((j['buildingCount'] as num?)?.toInt()),
-        buildingAdminId: (j['buildingAdminId'] ?? j['createdByUserId'])?.toString() ?? '',
+
+        buildingAdminId:
+            (j['buildingAdminId'] ?? j['createdByUserId'])?.toString() ?? '',
+
         committeeInviteCode: j['committeeInviteCode']?.toString() ?? '',
         createdByUserId: j['createdByUserId']?.toString() ?? '',
         createdAt: _dt(j['createdAt']),
