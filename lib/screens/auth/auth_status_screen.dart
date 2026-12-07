@@ -108,8 +108,15 @@ class AuthStatusScreen extends StatelessWidget {
                           isCommitteeApplicant ? 'Applicant' : 'Resident',
                           user!.name,
                         ),
+                      if (user?.residentCode != null &&
+                          user!.residentCode!.isNotEmpty)
+                        _detailRow(
+                          context,
+                          'Resident Code',
+                          user!.residentCode!,
+                        ),
                       if (society != null) ...[
-                        _detailRow(context, 'Society', society!.name),
+                        _detailRow(context, 'Building', society!.name),
                         _detailRow(context, 'Society ID', society!.id),
                       ],
                       if (user != null && user!.flatNumber.isNotEmpty)
@@ -119,6 +126,12 @@ class AuthStatusScreen extends StatelessWidget {
                           user!.wing != 'N/A' && user!.wing.isNotEmpty
                               ? '${user!.flatNumber} (${user!.wing})'
                               : user!.flatNumber,
+                        ),
+                      if (user != null && user!.phone.isNotEmpty)
+                        _detailRow(
+                          context,
+                          'Contact',
+                          '${user!.phone} • ${user!.email}',
                         ),
                       if (user?.ownershipStatus != null)
                         _detailRow(

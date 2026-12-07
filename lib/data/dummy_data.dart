@@ -21,6 +21,7 @@ class DummyData {
     address: AppConstants.societyAddress,
     buildingCount: 3,
     wings: const ['Wing A', 'Wing B', 'Wing C'],
+    buildingAdminId: 'usr_com_01',
     committeeInviteCode: AppConstants.defaultCommitteeInviteCode,
     createdByUserId: 'usr_com_01',
     createdAt: DateTime(2021, 1, 15),
@@ -37,6 +38,7 @@ class DummyData {
     role: UserRole.resident,
     approvalStatus: ApprovalStatus.approved,
     ownershipStatus: OwnershipStatus.owner,
+    residentCode: 'RES-AHCHS001-A402',
   );
 
   static const UserModel demoCommittee = UserModel(
@@ -65,6 +67,7 @@ class DummyData {
     wing: 'Wing C',
     role: UserRole.resident,
     approvalStatus: ApprovalStatus.pending,
+    residentCode: 'RES-AHCHS001-C604',
   );
 
   static const int totalFlats = 160;

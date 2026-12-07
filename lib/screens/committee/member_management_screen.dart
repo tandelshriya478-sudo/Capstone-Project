@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../models/society_model.dart';
 import '../../models/user_model.dart';
 import '../../services/society_backend.dart';
+import '../../services/society_state.dart';
 import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -19,15 +21,18 @@ class MemberManagementScreen extends StatefulWidget {
 class _MemberManagementScreenState extends State<MemberManagementScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  ApprovalStatus? _statusFilter = ApprovalStatus.pending;
+  ApprovalStatus? _residentFilter;
+  ApprovalStatus? _committeeFilter;
+  String _residentSearch = '';
+  final Set<String> _processingIds = {};
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 2,
+      length: 4,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 1),
+      initialIndex: widget.initialTab.clamp(0, 3),
     );
   }
 
@@ -35,6 +40,49 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  String _statusLabel(ApprovalStatus status) {
+    switch (status) {
+      case ApprovalStatus.pending:
+        return 'Pending';
+      case ApprovalStatus.approved:
+        return 'Approved';
+      case ApprovalStatus.rejected:
+        return 'Rejected';
+    }
+  }
+
+  (Color, Color) _statusColors(BuildContext context, ApprovalStatus status) {
+    switch (status) {
+      case ApprovalStatus.pending:
+        return (AppTheme.warningTextColor(context), AppTheme.softWarningColor(context));
+      case ApprovalStatus.approved:
+        return (AppTheme.successTextColor(context), AppTheme.softSuccessColor(context));
+      case ApprovalStatus.rejected:
+        return (AppTheme.dangerTextColor(context), AppTheme.softDangerColor(context));
+    }
+  }
+
+  Widget _memberAvatar(
+    BuildContext context,
+    UserModel user, {
+    Color? bgColor,
+    Color? fgColor,
+  }) {
+    final hasPhoto = user.photoUrl != null && user.photoUrl!.trim().isNotEmpty;
+    final initial = user.name.trim().isEmpty
+        ? 'U'
+        : user.name.trim().substring(0, 1).toUpperCase();
+    return CircleAvatar(
+      radius: 20,
+      backgroundColor: bgColor ?? AppTheme.softSkyColor(context),
+      foregroundColor: fgColor ?? AppTheme.accentColor(context),
+      backgroundImage: hasPhoto ? NetworkImage(user.photoUrl!.trim()) : null,
+      child: hasPhoto
+          ? null
+          : Text(initial, style: const TextStyle(fontWeight: FontWeight.w800)),
+    );
   }
 
   @override
@@ -53,26 +101,57 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
 
     final society = state.currentSociety;
     final residents = state.societyResidents;
-    final filteredResidents = _statusFilter == null
-        ? residents
-        : residents.where((r) => r.approvalStatus == _statusFilter).toList();
+    final pendingResidents =
+        residents.where((r) => r.approvalStatus == ApprovalStatus.pending).toList();
+    final filteredResidents = residents.where((r) {
+      if (_residentFilter != null && r.approvalStatus != _residentFilter) {
+        return false;
+      }
+      if (_residentSearch.trim().isEmpty) return true;
+      final q = _residentSearch.trim().toLowerCase();
+      return r.name.toLowerCase().contains(q) ||
+          r.flatNumber.toLowerCase().contains(q) ||
+          (r.residentCode ?? '').toLowerCase().contains(q) ||
+          r.phone.toLowerCase().contains(q);
+    }).toList();
+
     final committeeMembers = state.societyCommitteeMembers;
-    final committeeApplicants = state.societyCommitteeApplicants;
+    final filteredCommittee = _committeeFilter == null
+        ? committeeMembers
+        : committeeMembers
+            .where((m) => m.approvalStatus == _committeeFilter)
+            .toList();
+    final pendingCommitteeMembers =
+        committeeMembers.where((m) => m.isPending).toList();
+    final pendingApplicants =
+        state.societyCommitteeApplicants.where((a) => a.isPending).toList();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Residents & Committee Access'),
+        actions: [
+          if (state.isRemoteSession)
+            IconButton(
+              tooltip: 'Refresh Directory',
+              onPressed: state.isLoadingMembers
+                  ? null
+                  : () => StateScope.read(context).refreshMembersAsync(),
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+        ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
           indicatorColor: AppTheme.skyLight,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
           tabs: [
-            Tab(text: 'Residents (${state.pendingResidentsCount} Pending)'),
+            Tab(text: 'Resident Requests (${pendingResidents.length})'),
+            Tab(text: 'Residents (${residents.length})'),
+            Tab(text: 'Committee (${committeeMembers.length})'),
             Tab(
-              text: committeeApplicants.isNotEmpty
-                  ? 'Committee (${committeeApplicants.length} Pending)'
-                  : 'Committee (${committeeMembers.length})',
+              text:
+                  'Committee Requests (${pendingCommitteeMembers.length + pendingApplicants.length})',
             ),
           ],
         ),
@@ -80,7 +159,7 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
       floatingActionButton: AnimatedBuilder(
         animation: _tabController,
         builder: (ctx, _) {
-          if (_tabController.index == 1 && state.canManageCommittee) {
+          if (_tabController.index == 2 && state.isBuildingAdmin) {
             return FloatingActionButton.extended(
               onPressed: () => _showAddCommitteeSheet(context),
               icon: const Icon(Icons.person_add_alt_1_rounded),
@@ -90,275 +169,455 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
           return const SizedBox.shrink();
         },
       ),
-      body: TabBarView(
-        controller: _tabController,
+      body: Column(
         children: [
-          // Tab 1: Resident Verification
-          Column(
-            children: [
-              SizedBox(
-                height: 52,
-                child: ListView(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    _filterChip('Pending', ApprovalStatus.pending),
-                    const SizedBox(width: 8),
-                    _filterChip('Approved', ApprovalStatus.approved),
-                    const SizedBox(width: 8),
-                    _filterChip('Rejected', ApprovalStatus.rejected),
-                    const SizedBox(width: 8),
-                    _filterChip('All', null),
-                  ],
-                ),
+          if (state.isLoadingMembers) const LinearProgressIndicator(),
+          if (state.memberSyncError != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: AppAlertBanner(
+                message: state.memberSyncError!,
+                variant: AppAlertVariant.error,
               ),
-              Expanded(
-                child: filteredResidents.isEmpty
-                    ? const EmptyStateView(
-                        icon: Icons.people_outline_rounded,
-                        title: 'No Resident Requests',
-                        subtitle:
-                            'No resident accounts match the selected approval filter.',
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                        itemCount: filteredResidents.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (_, idx) => _residentCard(
-                          context,
-                          filteredResidents[idx],
-                          canVerify: state.canVerifyResidents,
-                        ),
-                      ),
-              ),
-            ],
-          ),
-
-          // Tab 2: Committee Access Management
-          ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-            children: [
-              if (society != null) ...[
-                AppCard(
-                  color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
-                  borderColor: AppTheme.skyLight.withValues(alpha: 0.6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.apartment_rounded,
-                              color: AppTheme.accentColor(context)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  society.name,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.headingColor(context),
-                                  ),
-                                ),
-                                Text(
-                                  'Society ID: ${society.id}',
-                                  style: AppTheme.monoStyle(
-                                    context,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppTheme.accentColor(context),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Copy Society ID',
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: society.id));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Society ID copied to clipboard'),
-                                ),
-                              );
-                            },
-                            icon: Icon(Icons.copy_rounded,
-                                color: AppTheme.accentColor(context)),
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 16),
-                      Row(
-                        children: [
-                          Icon(Icons.vpn_key_outlined,
-                              size: 18, color: AppTheme.accentColor(context)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Committee Invitation Code',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: AppTheme.textSecondaryColor(context),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  society.committeeInviteCode,
-                                  style: AppTheme.monoStyle(
-                                    context,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Copy Invitation Code',
-                            onPressed: () {
-                              Clipboard.setData(
-                                ClipboardData(text: society.committeeInviteCode),
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                      'Committee Invitation Code copied'),
-                                ),
-                              );
-                            },
-                            icon: Icon(Icons.copy_rounded,
-                                size: 20, color: AppTheme.accentColor(context)),
-                          ),
-                          if (state.canManageCommittee)
-                            IconButton(
-                              tooltip: 'Regenerate Code',
-                              onPressed: () {
-                                StateScope.read(context)
-                                    .regenerateCommitteeInviteCode();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content:
-                                        Text('Committee Invitation Code updated'),
-                                  ),
-                                );
-                              },
-                              icon: Icon(Icons.refresh_rounded,
-                                  size: 20,
-                                  color: AppTheme.accentColor(context)),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+            ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildResidentRequestsTab(
+                  context,
+                  state,
+                  society,
+                  pendingResidents,
                 ),
-                const SizedBox(height: 14),
+                _buildResidentDirectoryTab(
+                  context,
+                  state,
+                  society,
+                  filteredResidents,
+                ),
+                _buildCommitteeManagementTab(
+                  context,
+                  state,
+                  society,
+                  filteredCommittee,
+                ),
+                _buildCommitteeRequestsTab(
+                  context,
+                  state,
+                  pendingCommitteeMembers,
+                  pendingApplicants,
+                ),
               ],
-              if (!state.canManageCommittee)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: AppCard(
-                    color: AppTheme.softWarningColor(context),
-                    child: Text(
-                      'Only authorized committee administrators can approve committee requests or modify member access.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimaryColor(context),
-                      ),
-                    ),
-                  ),
-                ),
-              if (committeeApplicants.isNotEmpty) ...[
-                Text(
-                  'Pending Committee Requests (${committeeApplicants.length})',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.headingColor(context),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ...committeeApplicants.map(
-                  (applicant) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _committeeApplicantCard(
-                      context,
-                      applicant,
-                      canManage: state.canManageCommittee,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-              Text(
-                'Active Committee Members (${committeeMembers.length})',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.headingColor(context),
-                ),
-              ),
-              const SizedBox(height: 8),
-              ...committeeMembers.map(
-                (member) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _committeeCard(
-                    context,
-                    member,
-                    canManage: state.canManageCommittee,
-                    isSelf: member.id == state.currentUser?.id,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _filterChip(String label, ApprovalStatus? status) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: _statusFilter == status,
-      onSelected: (_) => setState(() => _statusFilter = status),
+  Widget _buildResidentRequestsTab(
+    BuildContext context,
+    SocietyState state,
+    SocietyModel? society,
+    List<UserModel> pendingResidents,
+  ) {
+    return RefreshIndicator(
+      onRefresh: () => state.refreshMembersAsync(),
+      child: pendingResidents.isEmpty
+          ? ListView(
+              children: const [
+                SizedBox(height: 80),
+                EmptyStateView(
+                  icon: Icons.mark_email_read_outlined,
+                  title: 'No Pending Resident Requests',
+                  subtitle:
+                      'All resident verification requests for this building have been processed.',
+                ),
+              ],
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              itemCount: pendingResidents.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (_, idx) => _residentRequestCard(
+                context,
+                pendingResidents[idx],
+                society: society,
+                canVerify: state.canVerifyResidents || state.isBuildingAdmin,
+              ),
+            ),
     );
   }
 
-  Widget _residentCard(
+  Widget _buildResidentDirectoryTab(
     BuildContext context,
-    UserModel resident, {
-    required bool canVerify,
-  }) {
-    final (Color textCol, Color bgCol) = switch (resident.approvalStatus) {
-      ApprovalStatus.pending =>
-        (AppTheme.warning, AppTheme.softWarningColor(context)),
-      ApprovalStatus.approved =>
-        (AppTheme.success, AppTheme.softSuccessColor(context)),
-      ApprovalStatus.rejected =>
-        (AppTheme.danger, AppTheme.softDangerColor(context)),
-    };
+    SocietyState state,
+    SocietyModel? society,
+    List<UserModel> filteredResidents,
+  ) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: TextField(
+            onChanged: (v) => setState(() => _residentSearch = v),
+            decoration: const InputDecoration(
+              hintText: 'Search by name, Resident Code, flat, or mobile...',
+              prefixIcon: Icon(Icons.search_rounded),
+              isDense: true,
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 50,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            scrollDirection: Axis.horizontal,
+            children: [
+              _residentFilterChip('All', null),
+              const SizedBox(width: 8),
+              _residentFilterChip('Approved', ApprovalStatus.approved),
+              const SizedBox(width: 8),
+              _residentFilterChip('Pending', ApprovalStatus.pending),
+              const SizedBox(width: 8),
+              _residentFilterChip('Rejected', ApprovalStatus.rejected),
+            ],
+          ),
+        ),
+        Expanded(
+          child: filteredResidents.isEmpty
+              ? const EmptyStateView(
+                  icon: Icons.people_outline_rounded,
+                  title: 'No Matching Residents',
+                  subtitle:
+                      'Try clearing the search query or choosing another status filter.',
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                  itemCount: filteredResidents.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (_, idx) => _residentRequestCard(
+                    context,
+                    filteredResidents[idx],
+                    society: society,
+                    canVerify:
+                        state.canVerifyResidents || state.isBuildingAdmin,
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
 
+  Widget _buildCommitteeManagementTab(
+    BuildContext context,
+    SocietyState state,
+    SocietyModel? society,
+    List<UserModel> filteredCommittee,
+  ) {
+    return RefreshIndicator(
+      onRefresh: () => state.refreshMembersAsync(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+        children: [
+          if (society != null) ...[
+            _societyCodeCard(context, state, society),
+            const SizedBox(height: 14),
+          ],
+          if (!state.isBuildingAdmin)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: AppAlertBanner(
+                message:
+                    'View-only committee directory. Only the Building Admin can approve committee requests, edit designations, or manage committee access.',
+                variant: AppAlertVariant.info,
+              ),
+            ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _committeeFilterChip('All', null),
+                const SizedBox(width: 8),
+                _committeeFilterChip('Approved', ApprovalStatus.approved),
+                const SizedBox(width: 8),
+                _committeeFilterChip('Pending', ApprovalStatus.pending),
+                const SizedBox(width: 8),
+                _committeeFilterChip('Rejected', ApprovalStatus.rejected),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (filteredCommittee.isEmpty)
+            const EmptyStateView(
+              icon: Icons.groups_outlined,
+              title: 'No Committee Members',
+              subtitle: 'No committee members match the selected filter.',
+            )
+          else
+            LayoutBuilder(
+              builder: (ctx, constraints) {
+                if (constraints.maxWidth >= 820) {
+                  return _committeeDesktopTable(
+                    context,
+                    state,
+                    filteredCommittee,
+                  );
+                }
+                return Column(
+                  children: filteredCommittee
+                      .map(
+                        (member) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _committeeCard(
+                            context,
+                            state,
+                            member,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCommitteeRequestsTab(
+    BuildContext context,
+    SocietyState state,
+    List<UserModel> pendingMembers,
+    List<UserModel> pendingApplicants,
+  ) {
+    final hasAny = pendingMembers.isNotEmpty || pendingApplicants.isNotEmpty;
+    return RefreshIndicator(
+      onRefresh: () => state.refreshMembersAsync(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          if (!state.isBuildingAdmin)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: AppAlertBanner(
+                message:
+                    'Only the Building Admin can approve or reject committee member requests.',
+                variant: AppAlertVariant.warning,
+              ),
+            ),
+          if (!hasAny)
+            const Padding(
+              padding: EdgeInsets.only(top: 64),
+              child: EmptyStateView(
+                icon: Icons.verified_user_outlined,
+                title: 'No Pending Committee Requests',
+                subtitle:
+                    'All committee member and invite requests have been processed.',
+              ),
+            ),
+          if (pendingMembers.isNotEmpty) ...[
+            Text(
+              'Committee Approval Requests (${pendingMembers.length})',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.headingColor(context),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...pendingMembers.map(
+              (m) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _committeeCard(context, state, m),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (pendingApplicants.isNotEmpty) ...[
+            Text(
+              'Invite Code Committee Applicants (${pendingApplicants.length})',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.headingColor(context),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...pendingApplicants.map(
+              (applicant) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _committeeApplicantCard(
+                  context,
+                  applicant,
+                  canManage: state.isBuildingAdmin,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _societyCodeCard(
+    BuildContext context,
+    SocietyState state,
+    SocietyModel society,
+  ) {
     return AppCard(
+      color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
+      borderColor: AppTheme.skyLight.withValues(alpha: 0.6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: AppTheme.softSkyColor(context),
-                foregroundColor: AppTheme.accentColor(context),
-                child: Text(
-                  resident.name.substring(0, 1).toUpperCase(),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+              Icon(Icons.apartment_rounded, color: AppTheme.accentColor(context)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      society.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.headingColor(context),
+                      ),
+                    ),
+                    Text(
+                      'Society ID: ${society.id}',
+                      style: AppTheme.monoStyle(
+                        context,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.accentColor(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              IconButton(
+                tooltip: 'Copy Society ID',
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: society.id));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Society ID copied to clipboard'),
+                    ),
+                  );
+                },
+                icon: Icon(Icons.copy_rounded,
+                    color: AppTheme.accentColor(context)),
+              ),
+            ],
+          ),
+          if (state.isBuildingAdmin &&
+              society.committeeInviteCode.isNotEmpty) ...[
+            const Divider(height: 16),
+            Row(
+              children: [
+                Icon(Icons.vpn_key_outlined,
+                    size: 18, color: AppTheme.accentColor(context)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Committee Invitation Code',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.textSecondaryColor(context),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        society.committeeInviteCode,
+                        style: AppTheme.monoStyle(
+                          context,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copy Invitation Code',
+                  onPressed: () {
+                    Clipboard.setData(
+                      ClipboardData(text: society.committeeInviteCode),
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Committee Invitation Code copied'),
+                      ),
+                    );
+                  },
+                  icon: Icon(Icons.copy_rounded,
+                      size: 20, color: AppTheme.accentColor(context)),
+                ),
+                IconButton(
+                  tooltip: 'Regenerate Code',
+                  onPressed: () {
+                    StateScope.read(context).regenerateCommitteeInviteCode();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Committee Invitation Code updated'),
+                      ),
+                    );
+                  },
+                  icon: Icon(Icons.refresh_rounded,
+                      size: 20, color: AppTheme.accentColor(context)),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _residentFilterChip(String label, ApprovalStatus? status) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: _residentFilter == status,
+      onSelected: (_) => setState(() => _residentFilter = status),
+    );
+  }
+
+  Widget _committeeFilterChip(String label, ApprovalStatus? status) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: _committeeFilter == status,
+      onSelected: (_) => setState(() => _committeeFilter = status),
+    );
+  }
+
+  Widget _residentRequestCard(
+    BuildContext context,
+    UserModel resident, {
+    required SocietyModel? society,
+    required bool canVerify,
+  }) {
+    final (textCol, bgCol) = _statusColors(context, resident.approvalStatus);
+    final isBusy = _processingIds.contains(resident.id);
+    final requestDate = resident.createdAt != null
+        ? AppFormatters.shortDate(resident.createdAt!)
+        : 'Recent';
+
+    return AppCard(
+      onTap: () => _showMemberDetailsDialog(context, resident, society),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _memberAvatar(context, resident),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -373,7 +632,7 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                       ),
                     ),
                     Text(
-                      'Flat ${resident.flatNumber}${resident.wing != 'N/A' ? ' • ${resident.wing}' : ''}${resident.ownershipStatus != null ? ' • ${resident.ownershipStatus!.label}' : ''}',
+                      'Flat ${resident.flatNumber}${resident.wing != 'N/A' && resident.wing.isNotEmpty ? ' • ${resident.wing}' : ''} • ${society?.name ?? resident.societyId}',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: AppTheme.textSecondaryColor(context),
@@ -383,19 +642,25 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                 ),
               ),
               StatusBadge(
-                label: resident.approvalStatus.label,
+                label: _statusLabel(resident.approvalStatus),
                 textColor: textCol,
                 bgColor: bgCol,
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            '${resident.email} • ${resident.phone}',
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppTheme.textSecondaryColor(context),
-            ),
+          Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            children: [
+              if (resident.residentCode != null &&
+                  resident.residentCode!.isNotEmpty)
+                _metaChip(context, Icons.qr_code_rounded,
+                    'Code: ${resident.residentCode!}'),
+              _metaChip(context, Icons.phone_outlined, resident.phone),
+              _metaChip(
+                  context, Icons.calendar_today_outlined, 'Requested: $requestDate'),
+            ],
           ),
           if (canVerify && resident.approvalStatus == ApprovalStatus.pending) ...[
             const Divider(height: 18),
@@ -407,9 +672,20 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                     foregroundColor: AppTheme.danger,
                     side: const BorderSide(color: AppTheme.danger),
                   ),
-                  onPressed: () =>
-                      _handleReview(context, resident, approve: false),
-                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: isBusy
+                      ? null
+                      : () => _confirmAndReviewResident(
+                            context,
+                            resident,
+                            approve: false,
+                          ),
+                  icon: isBusy
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.close_rounded, size: 18),
                   label: const Text('Reject'),
                 ),
                 const SizedBox(width: 10),
@@ -417,8 +693,13 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                   style: FilledButton.styleFrom(
                     backgroundColor: AppTheme.success,
                   ),
-                  onPressed: () =>
-                      _handleReview(context, resident, approve: true),
+                  onPressed: isBusy
+                      ? null
+                      : () => _confirmAndReviewResident(
+                            context,
+                            resident,
+                            approve: true,
+                          ),
                   icon: const Icon(Icons.check_rounded, size: 18),
                   label: const Text('Approve'),
                 ),
@@ -430,16 +711,334 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
     );
   }
 
-  void _handleReview(
+  Widget _metaChip(BuildContext context, IconData icon, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: AppTheme.textMutedColor(context)),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 12,
+            color: AppTheme.textSecondaryColor(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _committeeDesktopTable(
+    BuildContext context,
+    SocietyState state,
+    List<UserModel> members,
+  ) {
+    return AppCard(
+      padding: const EdgeInsets.all(8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columns: const [
+            DataColumn(label: Text('Member')),
+            DataColumn(label: Text('Designation')),
+            DataColumn(label: Text('Email')),
+            DataColumn(label: Text('Contact')),
+            DataColumn(label: Text('Status')),
+            DataColumn(label: Text('Actions')),
+          ],
+          rows: members.map((member) {
+            final (textCol, bgCol) =
+                _statusColors(context, member.approvalStatus);
+            final isSelf = member.id == state.currentUser?.id;
+            final isAdmin = member.isSocietyAdmin ||
+                member.id == state.currentSociety?.buildingAdminId;
+            return DataRow(
+              cells: [
+                DataCell(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _memberAvatar(
+                        context,
+                        member,
+                        bgColor: AppTheme.navyPrimary,
+                        fgColor: Colors.white,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        isSelf ? '${member.name} (You)' : member.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  onTap: () => _showMemberDetailsDialog(
+                    context,
+                    member,
+                    state.currentSociety,
+                  ),
+                ),
+                DataCell(Text(member.designation ?? 'Committee Member')),
+                DataCell(Text(member.email)),
+                DataCell(Text(member.phone)),
+                DataCell(
+                  StatusBadge(
+                    label: _statusLabel(member.approvalStatus),
+                    textColor: textCol,
+                    bgColor: bgCol,
+                  ),
+                ),
+                DataCell(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'View Details',
+                        icon: const Icon(Icons.visibility_outlined, size: 19),
+                        onPressed: () => _showMemberDetailsDialog(
+                          context,
+                          member,
+                          state.currentSociety,
+                        ),
+                      ),
+                      if (state.isBuildingAdmin &&
+                          !isSelf &&
+                          !isAdmin &&
+                          member.isPending) ...[
+                        IconButton(
+                          tooltip: 'Approve',
+                          icon: const Icon(Icons.check_circle_outline,
+                              color: AppTheme.success),
+                          onPressed: () => _confirmAndReviewCommitteeMember(
+                            context,
+                            member,
+                            approve: true,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Reject',
+                          icon: const Icon(Icons.cancel_outlined,
+                              color: AppTheme.danger),
+                          onPressed: () => _confirmAndReviewCommitteeMember(
+                            context,
+                            member,
+                            approve: false,
+                          ),
+                        ),
+                      ],
+                      if (state.isBuildingAdmin &&
+                          !isSelf &&
+                          !isAdmin &&
+                          member.isApproved) ...[
+                        IconButton(
+                          tooltip: 'Change Designation',
+                          icon: const Icon(Icons.edit_outlined, size: 19),
+                          onPressed: () =>
+                              _showChangeDesignationDialog(context, member),
+                        ),
+                        IconButton(
+                          tooltip: 'Edit Permissions',
+                          icon: const Icon(
+                            Icons.admin_panel_settings_outlined,
+                            size: 19,
+                          ),
+                          onPressed: () =>
+                              _showEditPermissionsDialog(context, member),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _committeeCard(
+    BuildContext context,
+    SocietyState state,
+    UserModel member,
+  ) {
+    final (textCol, bgCol) = _statusColors(context, member.approvalStatus);
+    final canManage = state.isBuildingAdmin;
+    final isSelf = member.id == state.currentUser?.id;
+    final isAdmin = member.isSocietyAdmin ||
+        member.id == state.currentSociety?.buildingAdminId;
+    final isBusy = _processingIds.contains(member.id);
+
+    return AppCard(
+      onTap: () => _showMemberDetailsDialog(context, member, state.currentSociety),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _memberAvatar(
+                context,
+                member,
+                bgColor: AppTheme.navyPrimary,
+                fgColor: Colors.white,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isSelf ? '${member.name} (You)' : member.name,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.headingColor(context),
+                      ),
+                    ),
+                    Text(
+                      member.designation ?? 'Committee Member',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.skySecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  StatusBadge(
+                    label: _statusLabel(member.approvalStatus),
+                    textColor: textCol,
+                    bgColor: bgCol,
+                  ),
+                  if (isAdmin) ...[
+                    const SizedBox(height: 4),
+                    StatusBadge(
+                      label: 'Building Admin',
+                      textColor: AppTheme.headingColor(context),
+                      bgColor: AppTheme.softSkyColor(context),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${member.email} • ${member.phone}',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: AppTheme.textSecondaryColor(context),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (member.canVerifyResidents)
+                StatusBadge(
+                  label: 'Verify Residents',
+                  textColor: AppTheme.successTextColor(context),
+                  bgColor: AppTheme.softSuccessColor(context),
+                ),
+              if (member.canManageCommittee)
+                StatusBadge(
+                  label: 'Manage Committee',
+                  textColor: AppTheme.headingColor(context),
+                  bgColor: AppTheme.softSkyColor(context),
+                ),
+            ],
+          ),
+          if (canManage && !isSelf && !isAdmin && member.isPending) ...[
+            const Divider(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.danger,
+                    side: const BorderSide(color: AppTheme.danger),
+                  ),
+                  onPressed: isBusy
+                      ? null
+                      : () => _confirmAndReviewCommitteeMember(
+                            context,
+                            member,
+                            approve: false,
+                          ),
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: const Text('Reject'),
+                ),
+                const SizedBox(width: 10),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.success,
+                  ),
+                  onPressed: isBusy
+                      ? null
+                      : () => _confirmAndReviewCommitteeMember(
+                            context,
+                            member,
+                            approve: true,
+                          ),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Approve'),
+                ),
+              ],
+            ),
+          ],
+          if (canManage && !isSelf && !isAdmin && member.isApproved) ...[
+            const Divider(height: 18),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: () =>
+                      _showChangeDesignationDialog(context, member),
+                  icon: const Icon(Icons.workspace_premium_outlined, size: 18),
+                  label: const Text('Change Designation'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _showEditPermissionsDialog(context, member),
+                  icon: const Icon(Icons.admin_panel_settings_outlined,
+                      size: 18),
+                  label: const Text('Permissions'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmAndReviewResident(
     BuildContext context,
     UserModel resident, {
     required bool approve,
-  }) {
+  }) async {
+    final confirmed = await _showConfirmDialog(
+      context,
+      title: approve ? 'Approve Resident Request' : 'Reject Resident Request',
+      message: approve
+          ? 'Approve ${resident.name} (Flat ${resident.flatNumber}) to access the Resident Dashboard?'
+          : 'Reject resident request from ${resident.name} (Flat ${resident.flatNumber})?',
+      confirmLabel: approve ? 'Approve' : 'Reject',
+      confirmColor: approve ? AppTheme.success : AppTheme.danger,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    setState(() => _processingIds.add(resident.id));
     try {
-      StateScope.read(context).reviewResidentRegistration(
+      await StateScope.read(context).reviewResidentRegistrationAsync(
         userId: resident.id,
         approve: approve,
       );
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -450,10 +1049,220 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
         ),
       );
     } on SocietyAccessException catch (e) {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message)),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _processingIds.remove(resident.id));
+      }
     }
+  }
+
+  Future<void> _confirmAndReviewCommitteeMember(
+    BuildContext context,
+    UserModel member, {
+    required bool approve,
+  }) async {
+    final confirmed = await _showConfirmDialog(
+      context,
+      title: approve
+          ? 'Approve Committee Member'
+          : 'Reject Committee Member Request',
+      message: approve
+          ? 'Approve ${member.name} (${member.designation ?? 'Committee Member'}) to access the Committee Dashboard?'
+          : 'Reject committee request from ${member.name}?',
+      confirmLabel: approve ? 'Approve' : 'Reject',
+      confirmColor: approve ? AppTheme.success : AppTheme.danger,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    setState(() => _processingIds.add(member.id));
+    try {
+      await StateScope.read(context).reviewCommitteeMemberAsync(
+        memberId: member.id,
+        approve: approve,
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            approve
+                ? '${member.name} approved as ${member.designation ?? 'Committee Member'}'
+                : '${member.name} request rejected',
+          ),
+        ),
+      );
+    } on SocietyAccessException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _processingIds.remove(member.id));
+      }
+    }
+  }
+
+  Future<bool> _showConfirmDialog(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required Color confirmColor,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: confirmColor),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  void _showMemberDetailsDialog(
+    BuildContext context,
+    UserModel member,
+    SocietyModel? society,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            _memberAvatar(context, member),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                member.name,
+                style: const TextStyle(fontSize: 17),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _detailLine('Role',
+                member.isSocietyAdmin ? 'Building Admin' : member.role.label),
+            if (member.designation != null)
+              _detailLine('Designation', member.designation!),
+            _detailLine('Building', society?.name ?? member.societyId),
+            _detailLine('Flat / Wing', '${member.flatNumber} • ${member.wing}'),
+            if (member.residentCode != null && member.residentCode!.isNotEmpty)
+              _detailLine('Resident Code', member.residentCode!),
+            _detailLine('Email', member.email),
+            _detailLine('Contact Number', member.phone),
+            _detailLine('Approval Status', _statusLabel(member.approvalStatus)),
+            if (member.createdAt != null)
+              _detailLine(
+                  'Request Date', AppFormatters.shortDate(member.createdAt!)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailLine(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: RichText(
+        text: TextSpan(
+          style: TextStyle(
+            fontSize: 13,
+            color: AppTheme.textPrimaryColor(context),
+          ),
+          children: [
+            TextSpan(
+              text: '$label: ',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            TextSpan(text: value),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showChangeDesignationDialog(BuildContext context, UserModel member) {
+    String selected = AppConstants.committeeDesignations.contains(member.designation)
+        ? member.designation!
+        : AppConstants.committeeDesignations.last;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text('Change Designation: ${member.name}'),
+          content: DropdownButtonFormField<String>(
+            initialValue: selected,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Committee Designation',
+            ),
+            items: AppConstants.committeeDesignations
+                .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                .toList(),
+            onChanged: (v) {
+              if (v != null) setDlg(() => selected = v);
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                try {
+                  await StateScope.read(context)
+                      .updateCommitteeDesignationAsync(
+                    memberId: member.id,
+                    designation: selected,
+                  );
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '${member.name} updated to $selected',
+                      ),
+                    ),
+                  );
+                } on SocietyAccessException catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.message)),
+                  );
+                }
+              },
+              child: const Text('Update'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _committeeApplicantCard(
@@ -467,14 +1276,11 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: AppTheme.softWarningColor(context),
-                foregroundColor: AppTheme.warning,
-                child: Text(
-                  applicant.name.substring(0, 1).toUpperCase(),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
+              _memberAvatar(
+                context,
+                applicant,
+                bgColor: AppTheme.softWarningColor(context),
+                fgColor: AppTheme.warning,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -501,8 +1307,8 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                 ),
               ),
               StatusBadge(
-                label: 'Pending Verification',
-                textColor: AppTheme.warning,
+                label: 'Pending',
+                textColor: AppTheme.warningTextColor(context),
                 bgColor: AppTheme.softWarningColor(context),
               ),
             ],
@@ -525,8 +1331,17 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                     foregroundColor: AppTheme.danger,
                     side: const BorderSide(color: AppTheme.danger),
                   ),
-                  onPressed: () {
-                    StateScope.read(context).reviewCommitteeApplicant(
+                  onPressed: () async {
+                    final confirmed = await _showConfirmDialog(
+                      context,
+                      title: 'Reject Committee Request',
+                      message:
+                          'Reject committee request from ${applicant.name}?',
+                      confirmLabel: 'Reject',
+                      confirmColor: AppTheme.danger,
+                    );
+                    if (!confirmed || !context.mounted) return;
+                    await StateScope.read(context).reviewCommitteeApplicantAsync(
                       userId: applicant.id,
                       approve: false,
                     );
@@ -556,9 +1371,11 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
     BuildContext context,
     UserModel applicant,
   ) {
-    String selectedPosition = applicant.requestedPosition ?? 'Committee Member';
+    String selectedPosition = AppConstants.committeeDesignations
+            .contains(applicant.requestedPosition)
+        ? applicant.requestedPosition!
+        : 'Committee Member';
     bool canVerify = true;
-    bool canManage = false;
 
     showDialog<void>(
       context: context,
@@ -573,13 +1390,13 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                 initialValue: selectedPosition,
                 isExpanded: true,
                 decoration: const InputDecoration(
-                  labelText: 'Assigned Committee Role',
+                  labelText: 'Assigned Committee Designation',
                 ),
-                items: CommitteePosition.values
+                items: AppConstants.committeeDesignations
                     .map(
                       (p) => DropdownMenuItem(
-                        value: p.label,
-                        child: Text(p.label),
+                        value: p,
+                        child: Text(p),
                       ),
                     )
                     .toList(),
@@ -594,12 +1411,6 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                 value: canVerify,
                 onChanged: (v) => setDlg(() => canVerify = v),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Can manage committee'),
-                value: canManage,
-                onChanged: (v) => setDlg(() => canManage = v),
-              ),
             ],
           ),
           actions: [
@@ -608,15 +1419,16 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () {
-                StateScope.read(context).reviewCommitteeApplicant(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await StateScope.read(context).reviewCommitteeApplicantAsync(
                   userId: applicant.id,
                   approve: true,
                   assignedDesignation: selectedPosition,
                   canVerifyResidents: canVerify,
-                  canManageCommittee: canManage,
+                  canManageCommittee: false,
                 );
-                Navigator.pop(ctx);
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
@@ -633,129 +1445,20 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
     );
   }
 
-  Widget _committeeCard(
-    BuildContext context,
-    UserModel member, {
-    required bool canManage,
-    required bool isSelf,
-  }) {
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: AppTheme.navyPrimary,
-                foregroundColor: Colors.white,
-                child: Text(
-                  member.name.substring(0, 1).toUpperCase(),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isSelf ? '${member.name} (You)' : member.name,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.headingColor(context),
-                      ),
-                    ),
-                    Text(
-                      member.designation ?? 'Committee Member',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppTheme.skySecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (member.isSocietyAdmin)
-                StatusBadge(
-                  label: 'Admin',
-                  textColor: AppTheme.headingColor(context),
-                  bgColor: AppTheme.softSkyColor(context),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${member.email} • ${member.phone}',
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppTheme.textSecondaryColor(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              if (member.canVerifyResidents)
-                StatusBadge(
-                  label: 'Verify Residents',
-                  textColor: AppTheme.success,
-                  bgColor: AppTheme.softSuccessColor(context),
-                ),
-              if (member.canManageCommittee)
-                StatusBadge(
-                  label: 'Manage Committee',
-                  textColor: AppTheme.headingColor(context),
-                  bgColor: AppTheme.softSkyColor(context),
-                ),
-            ],
-          ),
-          if (canManage && !isSelf) ...[
-            const Divider(height: 18),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => _showEditPermissionsDialog(context, member),
-                icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
-                label: const Text('Edit Permissions'),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   void _showEditPermissionsDialog(BuildContext context, UserModel member) {
     bool canVerify = member.canVerifyResidents;
-    bool canManage = member.canManageCommittee;
 
     showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
           title: Text('Permissions: ${member.name}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Verify Residents'),
-                subtitle: const Text('Approve or reject resident requests'),
-                value: canVerify,
-                onChanged: (v) => setDlg(() => canVerify = v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Manage Committee'),
-                subtitle: const Text('Add & manage committee members'),
-                value: canManage,
-                onChanged: (v) => setDlg(() => canManage = v),
-              ),
-            ],
+          content: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Verify Residents'),
+            subtitle: const Text('Approve or reject resident requests'),
+            value: canVerify,
+            onChanged: (v) => setDlg(() => canVerify = v),
           ),
           actions: [
             TextButton(
@@ -768,7 +1471,7 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                   StateScope.read(context).updateCommitteePermissions(
                     memberId: member.id,
                     canVerifyResidents: canVerify,
-                    canManageCommittee: canManage,
+                    canManageCommittee: false,
                   );
                   Navigator.pop(ctx);
                 } on SocietyAccessException catch (e) {
@@ -791,9 +1494,9 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
-    final designationCtrl = TextEditingController(text: 'Committee Member');
     final flatCtrl = TextEditingController();
     final passwordCtrl = TextEditingController();
+    String selectedDesignation = AppConstants.committeeDesignations.last;
 
     final state = StateScope.read(context);
     final approvedResidents = state.societyResidents
@@ -804,7 +1507,6 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
     UserModel? selectedResident =
         approvedResidents.isNotEmpty ? approvedResidents.first : null;
     bool canVerify = true;
-    bool canManage = false;
 
     showModalBottomSheet<void>(
       context: context,
@@ -894,7 +1596,7 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                     TextFormField(
                       controller: flatCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Flat Number (Optional)',
+                        labelText: 'Flat Number or Resident Code (Optional)',
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -907,12 +1609,20 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                     ),
                     const SizedBox(height: 12),
                   ],
-                  TextFormField(
-                    controller: designationCtrl,
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedDesignation,
+                    isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Designation',
-                      hintText: 'e.g. Treasurer, Joint Secretary',
+                      labelText: 'Committee Designation *',
                     ),
+                    items: AppConstants.committeeDesignations
+                        .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        setSheet(() => selectedDesignation = v);
+                      }
+                    },
                   ),
                   const SizedBox(height: 8),
                   SwitchListTile(
@@ -920,12 +1630,6 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                     title: const Text('Can verify resident requests'),
                     value: canVerify,
                     onChanged: (v) => setSheet(() => canVerify = v),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Can manage committee members'),
-                    value: canManage,
-                    onChanged: (v) => setSheet(() => canManage = v),
                   ),
                   const SizedBox(height: 14),
                   ElevatedButton(
@@ -935,26 +1639,27 @@ class _MemberManagementScreenState extends State<MemberManagementScreen>
                         if (promoteExisting && selectedResident != null) {
                           StateScope.read(context).promoteResidentToCommittee(
                             residentId: selectedResident!.id,
-                            designation: designationCtrl.text,
+                            designation: selectedDesignation,
                             canVerifyResidents: canVerify,
-                            canManageCommittee: canManage,
+                            canManageCommittee: false,
                           );
                         } else {
                           StateScope.read(context).addCommitteeMember(
                             name: nameCtrl.text,
                             email: emailCtrl.text,
                             phone: phoneCtrl.text,
-                            designation: designationCtrl.text,
+                            designation: selectedDesignation,
                             flatNumber: flatCtrl.text,
                             password: passwordCtrl.text,
                             canVerifyResidents: canVerify,
-                            canManageCommittee: canManage,
+                            canManageCommittee: false,
                           );
                         }
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Committee member added successfully'),
+                            content:
+                                Text('Committee member added successfully'),
                           ),
                         );
                       } catch (e) {

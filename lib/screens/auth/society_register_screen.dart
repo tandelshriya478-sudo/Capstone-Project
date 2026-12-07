@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/society_model.dart';
+import '../../models/user_model.dart';
 import '../../services/society_backend.dart';
 import '../../services/state_scope.dart';
 import '../../widgets/common_widgets.dart';
@@ -18,6 +20,24 @@ class SocietyRegisterScreen extends StatefulWidget {
   State<SocietyRegisterScreen> createState() => _SocietyRegisterScreenState();
 }
 
+class _CommitteeMemberFormEntry {
+  final TextEditingController nameCtrl = TextEditingController();
+  final TextEditingController emailCtrl = TextEditingController();
+  final TextEditingController phoneCtrl = TextEditingController();
+  final TextEditingController residentCodeOrFlatCtrl = TextEditingController();
+  final TextEditingController passwordCtrl = TextEditingController();
+  String designation = AppConstants.committeeDesignations.last;
+  bool obscurePassword = true;
+
+  void dispose() {
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+    phoneCtrl.dispose();
+    residentCodeOrFlatCtrl.dispose();
+    passwordCtrl.dispose();
+  }
+}
+
 class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
   final _step1Key = GlobalKey<FormState>();
   final _step2Key = GlobalKey<FormState>();
@@ -31,12 +51,14 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
   final _adminPhoneCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
+  final List<_CommitteeMemberFormEntry> _memberEntries = [];
 
   int _currentStep = 0;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _isSubmitting = false;
   SocietyModel? _createdSociety;
+  List<UserModel> _createdMembers = const [];
 
   static const _stepLabels = [
     'Society Details',
@@ -53,7 +75,23 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
     _adminPhoneCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
+    for (final entry in _memberEntries) {
+      entry.dispose();
+    }
     super.dispose();
+  }
+
+  void _addCommitteeMemberEntry() {
+    setState(() {
+      _memberEntries.add(_CommitteeMemberFormEntry());
+    });
+  }
+
+  void _removeCommitteeMemberEntry(int index) {
+    setState(() {
+      final removed = _memberEntries.removeAt(index);
+      removed.dispose();
+    });
   }
 
   void _nextFromStep1() {
@@ -68,6 +106,23 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
     final int? buildingCount =
         countText.isEmpty ? null : int.tryParse(countText);
 
+    final drafts = _memberEntries.map((entry) {
+      final rawFlatOrCode = entry.residentCodeOrFlatCtrl.text.trim();
+      final looksLikeCode =
+          rawFlatOrCode.toUpperCase().startsWith('RES-') ||
+              rawFlatOrCode.length > 8;
+      return InitialCommitteeMemberDraft(
+        name: entry.nameCtrl.text,
+        email: entry.emailCtrl.text,
+        phone: entry.phoneCtrl.text,
+        designation: entry.designation,
+        flatNumber: rawFlatOrCode.isEmpty || looksLikeCode ? null : rawFlatOrCode,
+        residentCode:
+            rawFlatOrCode.isNotEmpty && looksLikeCode ? rawFlatOrCode : null,
+        password: entry.passwordCtrl.text,
+      );
+    }).toList();
+
     setState(() => _isSubmitting = true);
     await Future<void>.delayed(Duration.zero);
     if (!mounted) return;
@@ -80,14 +135,16 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
         adminName: _adminNameCtrl.text,
         adminEmail: _adminEmailCtrl.text,
         adminPhone: _adminPhoneCtrl.text,
-        designation: 'Committee Admin',
+        designation: 'Building Admin',
         password: _passwordCtrl.text,
+        committeeMembers: drafts,
       );
 
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
         _createdSociety = result.society;
+        _createdMembers = result.committeeMembers;
       });
     } on SocietyAuthException catch (e) {
       if (!mounted) return;
@@ -248,20 +305,19 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Initial Administrator',
+              'Building Admin Account',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: AppTheme.headingColor(context),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              'This account becomes the authorized Society Administrator for ${_societyNameCtrl.text.trim()}.',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppTheme.textSecondaryColor(context),
-              ),
+            const SizedBox(height: 8),
+            const AppAlertBanner(
+              message:
+                  'You will automatically become the Building Admin of this building.',
+              variant: AppAlertVariant.info,
+              icon: Icons.admin_panel_settings_outlined,
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -345,6 +401,64 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
               ),
             ),
             const SizedBox(height: 18),
+            const Divider(height: 1),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Committee Member Details',
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.headingColor(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Add initial committee members now. Added members remain pending until approved by the Building Admin.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.textSecondaryColor(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _isSubmitting ? null : _addCommitteeMemberEntry,
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                  label: const Text('Add Member'),
+                ),
+              ],
+            ),
+            if (_memberEntries.isEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.elevatedColor(context),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                  border: Border.all(color: AppTheme.borderColor(context)),
+                ),
+                child: Text(
+                  'No additional committee members added yet. Tap "Add Member" to include Chairman, Vice Chairman, Secretary, Treasurer, or Committee Members.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.textSecondaryColor(context),
+                  ),
+                ),
+              ),
+            ],
+            for (var i = 0; i < _memberEntries.length; i++) ...[
+              const SizedBox(height: 12),
+              _buildCommitteeMemberCard(context, s, i, _memberEntries[i]),
+            ],
+            const SizedBox(height: 18),
             Row(
               children: [
                 OutlinedButton(
@@ -410,7 +524,7 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Share the Society ID with residents and keep the Committee Invitation Code for authorized committee members.',
+                'You are now the Building Admin. Share the Society ID with residents and keep the Committee Invitation Code for authorized committee members.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -418,6 +532,14 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
                   height: 1.4,
                 ),
               ),
+              if (_createdMembers.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                AppAlertBanner(
+                  variant: AppAlertVariant.info,
+                  message:
+                      '${_createdMembers.length} committee member(s) registered as Pending Approval. You can review them in Committee Approval Requests.',
+                ),
+              ],
               const SizedBox(height: 18),
               _codeTile(
                 context: context,
@@ -453,6 +575,139 @@ class _SocietyRegisterScreenState extends State<SocietyRegisterScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCommitteeMemberCard(
+    BuildContext context,
+    dynamic s,
+    int index,
+    _CommitteeMemberFormEntry entry,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.elevatedColor(context),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: AppTheme.borderColor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Committee Member #${index + 1}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.headingColor(context),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Remove Committee Member',
+                onPressed: _isSubmitting
+                    ? null
+                    : () => _removeCommitteeMemberEntry(index),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: AppTheme.danger,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: entry.nameCtrl,
+            validator: (v) =>
+                Validators.requiredField(v, 'Committee member name'),
+            decoration: const InputDecoration(
+              labelText: 'Full Name *',
+              hintText: 'e.g. Meera Kulkarni',
+              prefixIcon: Icon(Icons.person_outline_rounded),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: entry.emailCtrl,
+            keyboardType: TextInputType.emailAddress,
+            validator: (v) => Validators.email(v, s),
+            decoration: InputDecoration(
+              labelText: '${s.tr('email_address')} *',
+              hintText: 'e.g. meera@society.in',
+              prefixIcon: const Icon(Icons.email_outlined),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: entry.phoneCtrl,
+            keyboardType: TextInputType.phone,
+            validator: (v) => Validators.phone(v, s),
+            decoration: InputDecoration(
+              labelText: '${s.tr('mobile_number')} *',
+              hintText: '+91 98200 11223',
+              prefixIcon: const Icon(Icons.phone_outlined),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: entry.residentCodeOrFlatCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Resident Code or Flat Number (Optional)',
+              hintText: 'e.g. A-204 or RES-GVCHS001-A204',
+              prefixIcon: Icon(Icons.badge_outlined),
+            ),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: entry.designation,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Committee Designation *',
+              prefixIcon: Icon(Icons.workspace_premium_outlined),
+            ),
+            items: AppConstants.committeeDesignations
+                .map(
+                  (d) => DropdownMenuItem<String>(
+                    value: d,
+                    child: Text(d),
+                  ),
+                )
+                .toList(),
+            onChanged: _isSubmitting
+                ? null
+                : (v) {
+                    if (v != null) {
+                      setState(() => entry.designation = v);
+                    }
+                  },
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: entry.passwordCtrl,
+            obscureText: entry.obscurePassword,
+            validator: (v) => Validators.password(v, s),
+            decoration: InputDecoration(
+              labelText: 'Initial Account Password *',
+              hintText: s.tr('min_password'),
+              prefixIcon: const Icon(Icons.lock_outline_rounded),
+              suffixIcon: IconButton(
+                onPressed: () {
+                  setState(
+                      () => entry.obscurePassword = !entry.obscurePassword);
+                },
+                icon: Icon(
+                  entry.obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

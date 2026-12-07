@@ -77,12 +77,20 @@ class AuthOutcome {
         status: AuthStatus.pendingApproval,
         user: user,
         society: society,
-        message:
-            'Your resident registration for ${society.name} (${society.id}) is pending committee approval.',
+        message: user.role == UserRole.committee
+            ? 'Your committee membership for ${society.name} (${society.id}) is awaiting Building Admin approval.'
+            : 'Your resident registration for ${society.name} (${society.id}) is pending committee approval.',
       );
 
-  factory AuthOutcome.rejected(String message) => AuthOutcome._(
+  factory AuthOutcome.rejected(
+    String message, {
+    UserModel? user,
+    SocietyModel? society,
+  }) =>
+      AuthOutcome._(
         status: AuthStatus.rejected,
+        user: user,
+        society: society,
         message: message,
       );
 
@@ -92,6 +100,28 @@ class AuthOutcome {
       );
 
   bool get isAuthenticated => status == AuthStatus.authenticated;
+}
+
+class InitialCommitteeMemberDraft {
+  final String name;
+  final String email;
+  final String phone;
+  final String designation;
+  final String? flatNumber;
+  final String? residentCode;
+  final String? wing;
+  final String password;
+
+  const InitialCommitteeMemberDraft({
+    required this.name,
+    required this.email,
+    required this.phone,
+    this.designation = 'Committee Member',
+    this.flatNumber,
+    this.residentCode,
+    this.wing,
+    required this.password,
+  });
 }
 
 class _UserAuthRecord {
@@ -443,8 +473,41 @@ class SocietyBackend {
   List<SocietyModel> get registeredSocieties =>
       List.unmodifiable(_societies.values);
 
-  /// Registers a new society and creates its initial Committee Administrator.
-  ({SocietyModel society, UserModel admin}) registerSociety({
+  static String normalizeCommitteeDesignation(String? raw) {
+    final cleaned = (raw ?? '').trim();
+    if (cleaned.isEmpty) return 'Committee Member';
+    for (final allowed in AppConstants.committeeDesignations) {
+      if (allowed.toLowerCase() == cleaned.toLowerCase()) {
+        return allowed;
+      }
+    }
+    throw SocietyAuthException(
+      'Invalid designation "$cleaned". Allowed: ${AppConstants.committeeDesignations.join(', ')}.',
+    );
+  }
+
+  String _generateUniqueResidentCode(String societyId, String flatNumber) {
+    final cleanSoc = societyId.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final cleanFlat =
+        flatNumber.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final base = 'RES-$cleanSoc-${cleanFlat.isEmpty ? 'RES' : cleanFlat}';
+    final existing = _users.values
+        .map((r) => r.user.residentCode?.toUpperCase())
+        .whereType<String>()
+        .toSet();
+    if (!existing.contains(base)) return base;
+    var seq = 2;
+    while (true) {
+      final candidate = '$base-$seq';
+      if (!existing.contains(candidate)) return candidate;
+      seq++;
+    }
+  }
+
+  /// Registers a new building/society, makes the registrant its Building Admin
+  /// (`buildingAdminId`), and stores any added committee members as pending.
+  ({SocietyModel society, UserModel admin, List<UserModel> committeeMembers})
+      registerSociety({
     required String societyName,
     String? address,
     int? buildingCount,
@@ -455,6 +518,7 @@ class SocietyBackend {
     String? flatNumber,
     String? wing,
     required String password,
+    List<InitialCommitteeMemberDraft> committeeMembers = const [],
   }) {
     final trimmedSocietyName = societyName.trim();
     if (trimmedSocietyName.isEmpty) {
@@ -470,6 +534,32 @@ class SocietyBackend {
     }
 
     _ensureUniqueCredentials(adminEmail, adminPhone);
+    final seenEmails = <String>{_normalizeEmail(adminEmail)};
+    final seenPhones = <String>{_normalizePhone(adminPhone)};
+    final validatedMembers = <(InitialCommitteeMemberDraft, String)>[];
+    for (final m in committeeMembers) {
+      if (m.name.trim().isEmpty) {
+        throw const SocietyAuthException('Committee member name is required.');
+      }
+      if (m.password.length < 6) {
+        throw const SocietyAuthException(
+          'Committee member password must be at least 6 characters.',
+        );
+      }
+      final normDesig = normalizeCommitteeDesignation(m.designation);
+      final mEmail = _normalizeEmail(m.email);
+      final mPhone = _normalizePhone(m.phone);
+      if (!seenEmails.add(mEmail)) {
+        throw SocietyAuthException('Duplicate email in registration: $mEmail');
+      }
+      if (mPhone.isNotEmpty && !seenPhones.add(mPhone)) {
+        throw SocietyAuthException(
+          'Duplicate mobile number in registration: ${m.phone}',
+        );
+      }
+      _ensureUniqueCredentials(m.email, m.phone);
+      validatedMembers.add((m, normDesig));
+    }
 
     final societyId = generateUniqueSocietyId(trimmedSocietyName);
     final inviteCode = generateCommitteeInviteCode(societyId);
@@ -477,6 +567,7 @@ class SocietyBackend {
     final wings = SocietyModel.generateWings(buildingCount);
     final trimmedAddress =
         (address != null && address.trim().isNotEmpty) ? address.trim() : null;
+    final now = DateTime.now();
 
     final society = SocietyModel(
       id: societyId,
@@ -486,9 +577,10 @@ class SocietyBackend {
           ? buildingCount
           : null,
       wings: wings,
+      buildingAdminId: adminId,
       committeeInviteCode: inviteCode,
       createdByUserId: adminId,
-      createdAt: DateTime.now(),
+      createdAt: now,
     );
 
     final resolvedWing = (wing != null && wing.trim().isNotEmpty)
@@ -510,7 +602,8 @@ class SocietyBackend {
       approvalStatus: ApprovalStatus.approved,
       designation: (designation != null && designation.trim().isNotEmpty)
           ? designation.trim()
-          : 'Committee Admin',
+          : 'Building Admin',
+      createdAt: now,
       isSocietyAdmin: true,
       canVerifyResidents: true,
       canManageCommittee: true,
@@ -520,7 +613,40 @@ class SocietyBackend {
     _buckets[societyId] = _SocietyDataBucket.empty();
     _insertUserWithPassword(admin, password);
 
-    return (society: society, admin: admin);
+    final createdMembers = <UserModel>[];
+    for (final (draft, normDesig) in validatedMembers) {
+      final mFlat = (draft.flatNumber != null && draft.flatNumber!.trim().isNotEmpty)
+          ? draft.flatNumber!.trim().toUpperCase()
+          : ((draft.residentCode != null && draft.residentCode!.trim().isNotEmpty)
+              ? draft.residentCode!.trim().toUpperCase()
+              : 'Committee');
+      final mCode = (draft.residentCode != null && draft.residentCode!.trim().isNotEmpty)
+          ? draft.residentCode!.trim().toUpperCase()
+          : null;
+      final member = UserModel(
+        id: _nextId('usr_com'),
+        societyId: societyId,
+        name: draft.name.trim(),
+        email: _normalizeEmail(draft.email),
+        phone: draft.phone.trim(),
+        flatNumber: mFlat,
+        wing: (draft.wing != null && draft.wing!.trim().isNotEmpty)
+            ? draft.wing!.trim()
+            : (wings.isNotEmpty ? wings.first : 'Main'),
+        role: UserRole.committee,
+        approvalStatus: ApprovalStatus.pending,
+        designation: normDesig,
+        residentCode: mCode,
+        createdAt: now,
+        isSocietyAdmin: false,
+        canVerifyResidents: false,
+        canManageCommittee: false,
+      );
+      _insertUserWithPassword(member, draft.password);
+      createdMembers.add(member);
+    }
+
+    return (society: society, admin: admin, committeeMembers: createdMembers);
   }
 
   /// Registers a resident under an existing society with Pending Approval status.
@@ -532,6 +658,7 @@ class SocietyBackend {
     required String societyId,
     String? wing,
     required String flatNumber,
+    String? residentCode,
     OwnershipStatus ownershipStatus = OwnershipStatus.owner,
     required String password,
   }) {
@@ -557,17 +684,25 @@ class SocietyBackend {
 
     _ensureUniqueCredentials(email, phone);
 
+    final cleanedFlat = flatNumber.trim().toUpperCase();
+    final resolvedCode =
+        (residentCode != null && residentCode.trim().isNotEmpty)
+            ? residentCode.trim().toUpperCase()
+            : _generateUniqueResidentCode(society.id, cleanedFlat);
+
     final user = UserModel(
       id: _nextId('usr_res'),
       societyId: society.id,
       name: name.trim(),
       email: _normalizeEmail(email),
       phone: phone.trim(),
-      flatNumber: flatNumber.trim().toUpperCase(),
+      flatNumber: cleanedFlat,
       wing: (wing != null && wing.trim().isNotEmpty) ? wing.trim() : 'N/A',
       role: UserRole.resident,
       approvalStatus: ApprovalStatus.pending,
       ownershipStatus: ownershipStatus,
+      residentCode: resolvedCode,
+      createdAt: DateTime.now(),
       isSocietyAdmin: false,
       canVerifyResidents: false,
       canManageCommittee: false,
@@ -691,10 +826,65 @@ class SocietyBackend {
       case ApprovalStatus.rejected:
         return AuthOutcome.rejected(
           'Your registration request for ${society.name} (${society.id}) was rejected by the committee.',
+          user: matched.user,
+          society: society,
         );
       case ApprovalStatus.approved:
         return AuthOutcome.authenticated(matched.user, society);
     }
+  }
+
+  AuthOutcome loginWithResidentCode({required String residentCode}) {
+    final cleaned = residentCode.trim().toUpperCase();
+    if (cleaned.isEmpty) {
+      return AuthOutcome.invalidCredentials('Please enter your Resident Code.');
+    }
+    UserModel? matched;
+    for (final rec in _users.values) {
+      if ((rec.user.residentCode ?? '').toUpperCase() == cleaned) {
+        matched = rec.user;
+        break;
+      }
+    }
+    if (matched == null) {
+      return AuthOutcome.invalidCredentials(
+        'No resident registration found for Resident Code "$cleaned".',
+      );
+    }
+    final society = _societies[matched.societyId];
+    if (society == null) {
+      return AuthOutcome.invalidCredentials(
+        'Associated building could not be found.',
+      );
+    }
+    switch (matched.approvalStatus) {
+      case ApprovalStatus.pending:
+        return AuthOutcome.pendingApproval(matched, society);
+      case ApprovalStatus.rejected:
+        return AuthOutcome.rejected(
+          'Your resident registration request for ${society.name} (${society.id}) was rejected.',
+          user: matched,
+          society: society,
+        );
+      case ApprovalStatus.approved:
+        return AuthOutcome.authenticated(matched, society);
+    }
+  }
+
+  UserModel _requireBuildingAdminActor(String? actorUserId) {
+    final actor = _requireCommitteeActor(
+      actorUserId,
+      requireManageCommittee: true,
+    );
+    final society = _societies[actor.societyId];
+    if (!actor.isSocietyAdmin ||
+        society == null ||
+        society.buildingAdminId != actor.id) {
+      throw const SocietyAccessException(
+        'Access denied. Only the Building Admin can perform this action.',
+      );
+    }
+    return actor;
   }
 
   // -------------------- RBAC & ISOLATION GUARDS --------------------
@@ -863,10 +1053,7 @@ class SocietyBackend {
   }
 
   String regenerateCommitteeInviteCode(String? actorUserId) {
-    final actor = _requireCommitteeActor(
-      actorUserId,
-      requireManageCommittee: true,
-    );
+    final actor = _requireBuildingAdminActor(actorUserId);
     final society = _societies[actor.societyId]!;
     final nextCode = generateCommitteeInviteCode(society.id);
     _societies[society.id] = society.copyWith(committeeInviteCode: nextCode);
@@ -897,12 +1084,79 @@ class SocietyBackend {
         'Only resident registrations can be verified here.',
       );
     }
+    if (target.approvalStatus != ApprovalStatus.pending) {
+      throw SocietyAccessException(
+        'This resident request has already been processed as ${target.approvalStatus.label}.',
+      );
+    }
 
     final updated = target.copyWith(
       approvalStatus:
           approve ? ApprovalStatus.approved : ApprovalStatus.rejected,
     );
     _users[targetUserId] = targetRecord.copyWith(user: updated);
+    return updated;
+  }
+
+  UserModel reviewCommitteeMember({
+    required String? actorUserId,
+    required String targetMemberId,
+    required bool approve,
+  }) {
+    final actor = _requireBuildingAdminActor(actorUserId);
+    if (targetMemberId == actor.id) {
+      throw const SocietyAccessException(
+        'You cannot modify your own role or approval status.',
+      );
+    }
+    final targetRecord = _users[targetMemberId];
+    if (targetRecord == null) {
+      throw const SocietyAccessException('Committee member record not found.');
+    }
+    final target = targetRecord.user;
+    if (target.societyId != actor.societyId ||
+        target.role != UserRole.committee) {
+      throw const SocietyAccessException('Cross-society access denied.');
+    }
+    if (target.approvalStatus != ApprovalStatus.pending) {
+      throw SocietyAccessException(
+        'This committee approval request has already been processed as ${target.approvalStatus.label}.',
+      );
+    }
+
+    final updated = target.copyWith(
+      approvalStatus:
+          approve ? ApprovalStatus.approved : ApprovalStatus.rejected,
+      canVerifyResidents: approve,
+      canManageCommittee: false,
+      isSocietyAdmin: false,
+    );
+    _users[targetMemberId] = targetRecord.copyWith(user: updated);
+    return updated;
+  }
+
+  UserModel updateCommitteeDesignation({
+    required String? actorUserId,
+    required String memberId,
+    required String designation,
+  }) {
+    final actor = _requireBuildingAdminActor(actorUserId);
+    if (memberId == actor.id) {
+      throw const SocietyAccessException(
+        'You cannot change the Building Admin designation.',
+      );
+    }
+    final rec = _users[memberId];
+    if (rec == null || rec.user.role != UserRole.committee) {
+      throw const SocietyAccessException('Committee member not found.');
+    }
+    final target = rec.user;
+    if (target.societyId != actor.societyId) {
+      throw const SocietyAccessException('Cross-society access denied.');
+    }
+    final normDesig = normalizeCommitteeDesignation(designation);
+    final updated = target.copyWith(designation: normDesig);
+    _users[memberId] = rec.copyWith(user: updated);
     return updated;
   }
 
@@ -927,10 +1181,7 @@ class SocietyBackend {
     bool canVerifyResidents = true,
     bool canManageCommittee = false,
   }) {
-    final actor = _requireCommitteeActor(
-      actorUserId,
-      requireManageCommittee: true,
-    );
+    final actor = _requireBuildingAdminActor(actorUserId);
     if (name.trim().isEmpty) {
       throw const SocietyAuthException('Member name is required.');
     }
@@ -939,6 +1190,7 @@ class SocietyBackend {
         'Password must be at least 6 characters.',
       );
     }
+    final normDesig = normalizeCommitteeDesignation(designation);
     _ensureUniqueCredentials(email, phone);
 
     final society = _societies[actor.societyId]!;
@@ -958,12 +1210,11 @@ class SocietyBackend {
       wing: resolvedWing,
       role: UserRole.committee,
       approvalStatus: ApprovalStatus.approved,
-      designation: designation.trim().isEmpty
-          ? 'Committee Member'
-          : designation.trim(),
-      isSocietyAdmin: canManageCommittee,
-      canVerifyResidents: canVerifyResidents,
-      canManageCommittee: canManageCommittee,
+      designation: normDesig,
+      createdAt: DateTime.now(),
+      isSocietyAdmin: false,
+      canVerifyResidents: true,
+      canManageCommittee: false,
     );
 
     _insertUserWithPassword(member, password);
@@ -977,10 +1228,11 @@ class SocietyBackend {
     bool canVerifyResidents = true,
     bool canManageCommittee = false,
   }) {
-    final actor = _requireCommitteeActor(
-      actorUserId,
-      requireManageCommittee: true,
-    );
+    final actor = _requireBuildingAdminActor(actorUserId);
+    if (residentId == actor.id) {
+      throw const SocietyAccessException('You cannot modify your own role.');
+    }
+    final normDesig = normalizeCommitteeDesignation(designation);
     final rec = _users[residentId];
     if (rec == null) {
       throw const SocietyAccessException('Resident not found.');
@@ -999,12 +1251,10 @@ class SocietyBackend {
 
     final promoted = target.copyWith(
       role: UserRole.committee,
-      designation: designation.trim().isEmpty
-          ? 'Committee Member'
-          : designation.trim(),
-      isSocietyAdmin: canManageCommittee,
-      canVerifyResidents: canVerifyResidents,
-      canManageCommittee: canManageCommittee,
+      designation: normDesig,
+      isSocietyAdmin: false,
+      canVerifyResidents: true,
+      canManageCommittee: false,
     );
     _users[residentId] = rec.copyWith(user: promoted);
     return promoted;
@@ -1016,10 +1266,12 @@ class SocietyBackend {
     required bool canVerifyResidents,
     required bool canManageCommittee,
   }) {
-    final actor = _requireCommitteeActor(
-      actorUserId,
-      requireManageCommittee: true,
-    );
+    final actor = _requireBuildingAdminActor(actorUserId);
+    if (memberId == actor.id) {
+      throw const SocietyAccessException(
+        'You cannot modify your own role or permissions.',
+      );
+    }
     final rec = _users[memberId];
     if (rec == null) {
       throw const SocietyAccessException('Committee member not found.');
@@ -1029,25 +1281,18 @@ class SocietyBackend {
         target.role != UserRole.committee) {
       throw const SocietyAccessException('Cross-society access denied.');
     }
-
-    if (target.canManageCommittee && !canManageCommittee) {
-      final adminCount = _users.values
-          .where((r) =>
-              r.user.societyId == actor.societyId &&
-              r.user.role == UserRole.committee &&
-              r.user.canManageCommittee)
-          .length;
-      if (adminCount <= 1) {
-        throw const SocietyAccessException(
-          'At least one committee administrator must retain management access.',
-        );
-      }
+    if (target.approvalStatus != ApprovalStatus.approved) {
+      throw const SocietyAccessException(
+        'Committee member must be approved before updating permissions.',
+      );
     }
 
+    final society = _societies[actor.societyId]!;
+    final isTargetAdmin = memberId == society.buildingAdminId;
     final updated = target.copyWith(
       canVerifyResidents: canVerifyResidents,
-      canManageCommittee: canManageCommittee,
-      isSocietyAdmin: canManageCommittee,
+      canManageCommittee: isTargetAdmin,
+      isSocietyAdmin: isTargetAdmin,
     );
     _users[memberId] = rec.copyWith(user: updated);
     return updated;

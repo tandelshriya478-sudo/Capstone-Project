@@ -18,8 +18,9 @@ class CommitteeOperationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = StateScope.of(context);
     final s = state.strings;
-    final pendingResidents =
-        state.pendingResidentsCount + state.pendingCommitteeCount;
+    final pendingResidents = state.pendingResidentsCount;
+    final pendingCommittee = state.pendingCommitteeApprovalsCount;
+    final pendingTotal = pendingResidents + pendingCommittee;
     final pendingWorkers =
         state.domesticWorkers.where((w) => !w.isVerified).length;
     final pendingProperties =
@@ -28,9 +29,10 @@ class CommitteeOperationsScreen extends StatelessWidget {
     final items = [
       _OperationItem(
         title: 'Residents & Committee Access',
-        subtitle: 'Verify resident requests & manage committee members',
-        badge: pendingResidents > 0
-            ? '$pendingResidents Pending'
+        subtitle:
+            'Resident approval requests, resident directory & committee management',
+        badge: pendingTotal > 0
+            ? '$pendingTotal Pending'
             : '${state.societyResidents.length} Residents',
         icon: Icons.how_to_reg_rounded,
         color: AppTheme.warning,

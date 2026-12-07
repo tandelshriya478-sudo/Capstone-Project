@@ -54,6 +54,8 @@ class SocietyState extends ChangeNotifier {
   List<UserModel> _remoteCommitteeMembers = const [];
   List<UserModel> _remoteCommitteeApplicants = const [];
   List<ChatMessageModel> _remoteAiChat = DummyData.initialAiChat();
+  bool _isLoadingMembers = false;
+  String? _memberSyncError;
 
   List<Map<String, dynamic>> _remoteElectricityBills = const [];
   List<Map<String, dynamic>> _remoteCommunityMessages = const [];
@@ -72,6 +74,8 @@ class SocietyState extends ChangeNotifier {
   ApiClient get apiClient => _apiClient;
   FirebaseSyncService get firebaseSync => _firebaseSync;
   bool get isRemoteSession => _remoteSessionActive;
+  bool get isLoadingMembers => _isLoadingMembers;
+  String? get memberSyncError => _memberSyncError;
 
   List<Map<String, dynamic>> get remoteElectricityBills =>
       List.unmodifiable(_remoteElectricityBills);
@@ -132,6 +136,29 @@ class SocietyState extends ChangeNotifier {
 
   bool get canManageCommittee =>
       isCommittee && (_currentUser?.canManageCommittee ?? false);
+
+  bool get isBuildingAdmin =>
+      isCommittee &&
+      (_currentUser?.isSocietyAdmin ?? false) &&
+      (_currentUser?.canManageCommittee ?? false) &&
+      (currentSociety == null ||
+          currentSociety!.buildingAdminId == _currentUser?.id);
+
+  int get totalResidentsCount => societyResidents.length;
+
+  int get approvedResidentsCount => societyResidents
+      .where((r) => r.approvalStatus == ApprovalStatus.approved)
+      .length;
+
+  int get totalCommitteeMembersCount => societyCommitteeMembers.length;
+
+  int get pendingCommitteeApprovalsCount =>
+      societyCommitteeMembers
+          .where((m) => m.approvalStatus == ApprovalStatus.pending)
+          .length +
+      societyCommitteeApplicants
+          .where((a) => a.approvalStatus == ApprovalStatus.pending)
+          .length;
 
   // -------------------- SOCIETY-ISOLATED COLLECTIONS --------------------
 
@@ -255,7 +282,8 @@ class SocietyState extends ChangeNotifier {
     return outcome;
   }
 
-  ({SocietyModel society, UserModel admin}) registerSociety({
+  ({SocietyModel society, UserModel admin, List<UserModel> committeeMembers})
+      registerSociety({
     required String societyName,
     String? address,
     int? buildingCount,
@@ -266,6 +294,7 @@ class SocietyState extends ChangeNotifier {
     String? flatNumber,
     String? wing,
     required String password,
+    List<InitialCommitteeMemberDraft> committeeMembers = const [],
   }) {
     final result = _backend.registerSociety(
       societyName: societyName,
@@ -278,6 +307,7 @@ class SocietyState extends ChangeNotifier {
       flatNumber: flatNumber,
       wing: wing,
       password: password,
+      committeeMembers: committeeMembers,
     );
     _currentUser = result.admin;
     notifyListeners();
@@ -291,6 +321,7 @@ class SocietyState extends ChangeNotifier {
     required String societyId,
     String? wing,
     required String flatNumber,
+    String? residentCode,
     OwnershipStatus ownershipStatus = OwnershipStatus.owner,
     required String password,
   }) {
@@ -301,6 +332,7 @@ class SocietyState extends ChangeNotifier {
       societyId: societyId,
       wing: wing,
       flatNumber: flatNumber,
+      residentCode: residentCode,
       ownershipStatus: ownershipStatus,
       password: password,
     );
@@ -308,6 +340,68 @@ class SocietyState extends ChangeNotifier {
     _currentUser = null;
     notifyListeners();
     return result;
+  }
+
+  AuthOutcome loginWithResidentCode({required String residentCode}) {
+    final outcome = _backend.loginWithResidentCode(residentCode: residentCode);
+    if (outcome.isAuthenticated) {
+      _currentUser = outcome.user;
+    } else {
+      _currentUser = null;
+    }
+    notifyListeners();
+    return outcome;
+  }
+
+  Future<AuthOutcome> loginWithResidentCodeAsync({
+    required String residentCode,
+  }) async {
+    try {
+      final res = await _apiClient.residentCodeLogin(residentCode);
+      final status = res['status']?.toString() ?? 'invalidCredentials';
+      final user = RemoteMappers.parseUser(
+          (res['user'] as Map).cast<String, dynamic>());
+      final society = RemoteMappers.parseSociety(
+          (res['society'] as Map).cast<String, dynamic>());
+      if (status == 'pendingApproval') {
+        _remoteSessionActive = false;
+        _currentUser = null;
+        notifyListeners();
+        return AuthOutcome.pendingApproval(user, society);
+      }
+      if (status == 'rejected') {
+        _remoteSessionActive = false;
+        _currentUser = null;
+        notifyListeners();
+        return AuthOutcome.rejected(
+          res['message']?.toString() ?? 'Resident request rejected.',
+          user: user,
+          society: society,
+        );
+      }
+      final token = res['accessToken']?.toString();
+      if (token != null && token.isNotEmpty) {
+        _apiClient.setIdToken(token);
+      }
+      _remoteSociety = society;
+      _currentUser = user;
+      _remoteSessionActive = true;
+      await syncSocietyDataFromBackend();
+      notifyListeners();
+      return AuthOutcome.authenticated(user, society);
+    } on SocietyApiException catch (e) {
+      if (e.statusCode == 404 || e.statusCode == 400) {
+        final localAttempt =
+            loginWithResidentCode(residentCode: residentCode);
+        if (localAttempt.status != AuthStatus.invalidCredentials) {
+          return localAttempt;
+        }
+        return AuthOutcome.invalidCredentials(e.message);
+      }
+      return loginWithResidentCode(residentCode: residentCode);
+    } catch (_) {
+      return loginWithResidentCode(residentCode: residentCode);
+    }
   }
 
   void _runRemote(Future<void> Function() action) {
@@ -432,6 +526,8 @@ class SocietyState extends ChangeNotifier {
         notifyListeners();
         return AuthOutcome.rejected(
           res['message']?.toString() ?? 'Registration rejected.',
+          user: user,
+          society: society,
         );
       }
 
@@ -457,7 +553,8 @@ class SocietyState extends ChangeNotifier {
     }
   }
 
-  Future<({SocietyModel society, UserModel admin})> registerSocietyAsync({
+  Future<({SocietyModel society, UserModel admin, List<UserModel> committeeMembers})>
+      registerSocietyAsync({
     required String societyName,
     String? address,
     int? buildingCount,
@@ -468,6 +565,7 @@ class SocietyState extends ChangeNotifier {
     String? flatNumber,
     String? wing,
     required String password,
+    List<InitialCommitteeMemberDraft> committeeMembers = const [],
   }) async {
     try {
       final res = await _apiClient.registerSociety({
@@ -484,11 +582,39 @@ class SocietyState extends ChangeNotifier {
           'flatNumber': flatNumber.trim(),
         if (wing != null && wing.trim().isNotEmpty) 'wing': wing.trim(),
         'password': password,
+        if (committeeMembers.isNotEmpty)
+          'committeeMembers': committeeMembers
+              .map((m) {
+                final flat = (m.flatNumber != null &&
+                        m.flatNumber!.trim().isNotEmpty)
+                    ? m.flatNumber!.trim()
+                    : ((m.residentCode != null &&
+                            m.residentCode!.trim().isNotEmpty)
+                        ? m.residentCode!.trim().toUpperCase()
+                        : null);
+                return {
+                  'name': m.name.trim(),
+                  'email': m.email.trim(),
+                  'phone': m.phone.trim(),
+                  'designation': m.designation.trim(),
+                  'flatNumber': ?flat,
+                  if (m.residentCode != null &&
+                      m.residentCode!.trim().isNotEmpty)
+                    'residentCode': m.residentCode!.trim().toUpperCase(),
+                  if (m.wing != null && m.wing!.trim().isNotEmpty)
+                    'wing': m.wing!.trim(),
+                  'password': m.password,
+                };
+              })
+              .toList(),
       });
       final society = RemoteMappers.parseSociety(
           (res['society'] as Map).cast<String, dynamic>());
       final admin = RemoteMappers.parseUser(
           (res['admin'] as Map).cast<String, dynamic>());
+      final members = (res['committeeMembers'] as List? ?? const [])
+          .map((e) => RemoteMappers.parseUser((e as Map).cast<String, dynamic>()))
+          .toList();
       final token = res['accessToken']?.toString();
       if (token != null && token.isNotEmpty) {
         _apiClient.setIdToken(token);
@@ -498,7 +624,7 @@ class SocietyState extends ChangeNotifier {
       _remoteSessionActive = true;
       await syncSocietyDataFromBackend();
       notifyListeners();
-      return (society: society, admin: admin);
+      return (society: society, admin: admin, committeeMembers: members);
     } on SocietyApiException catch (e) {
       if (e.hasStructuredBody) {
         throw _mapApiAuthError(e);
@@ -514,6 +640,7 @@ class SocietyState extends ChangeNotifier {
         flatNumber: flatNumber,
         wing: wing,
         password: password,
+        committeeMembers: committeeMembers,
       );
     } catch (_) {
       return registerSociety(
@@ -527,6 +654,7 @@ class SocietyState extends ChangeNotifier {
         flatNumber: flatNumber,
         wing: wing,
         password: password,
+        committeeMembers: committeeMembers,
       );
     }
   }
@@ -538,6 +666,7 @@ class SocietyState extends ChangeNotifier {
     required String societyId,
     String? wing,
     required String flatNumber,
+    String? residentCode,
     OwnershipStatus ownershipStatus = OwnershipStatus.owner,
     required String password,
   }) async {
@@ -549,6 +678,8 @@ class SocietyState extends ChangeNotifier {
         'societyId': societyId.trim().toUpperCase(),
         'wing': ?wing?.trim().isNotEmpty == true ? wing!.trim() : null,
         'flatNumber': flatNumber.trim(),
+        if (residentCode != null && residentCode.trim().isNotEmpty)
+          'residentCode': residentCode.trim().toUpperCase(),
         'ownershipStatus': ownershipStatus.name,
         'password': password,
       });
@@ -574,6 +705,7 @@ class SocietyState extends ChangeNotifier {
         societyId: societyId,
         wing: wing,
         flatNumber: flatNumber,
+        residentCode: residentCode,
         ownershipStatus: ownershipStatus,
         password: password,
       );
@@ -585,6 +717,7 @@ class SocietyState extends ChangeNotifier {
         societyId: societyId,
         wing: wing,
         flatNumber: flatNumber,
+        residentCode: residentCode,
         ownershipStatus: ownershipStatus,
         password: password,
       );
@@ -947,6 +1080,30 @@ class SocietyState extends ChangeNotifier {
     return code;
   }
 
+  Future<void> refreshMembersAsync() async {
+    if (!_remoteSessionActive || !isCommittee) return;
+    _isLoadingMembers = true;
+    _memberSyncError = null;
+    notifyListeners();
+    try {
+      final res = await Future.wait([
+        _apiClient.listResidents(),
+        _apiClient.listCommittee(),
+        _apiClient.listCommitteeApplicants(),
+      ]);
+      _remoteResidents = res[0].map(RemoteMappers.parseUser).toList();
+      _remoteCommitteeMembers = res[1].map(RemoteMappers.parseUser).toList();
+      _remoteCommitteeApplicants = res[2].map(RemoteMappers.parseUser).toList();
+    } on SocietyApiException catch (e) {
+      _memberSyncError = e.message;
+    } catch (_) {
+      _memberSyncError = 'Unable to refresh member directory.';
+    } finally {
+      _isLoadingMembers = false;
+      notifyListeners();
+    }
+  }
+
   UserModel reviewResidentRegistration({
     required String userId,
     required bool approve,
@@ -954,6 +1111,11 @@ class SocietyState extends ChangeNotifier {
     if (_remoteSessionActive) {
       final idx = _remoteResidents.indexWhere((r) => r.id == userId);
       final target = idx != -1 ? _remoteResidents[idx] : _currentUser!;
+      if (target.approvalStatus != ApprovalStatus.pending) {
+        throw SocietyAccessException(
+          'This resident request has already been processed as ${target.approvalStatus.label}.',
+        );
+      }
       final updated = target.copyWith(
         approvalStatus:
             approve ? ApprovalStatus.approved : ApprovalStatus.rejected,
@@ -973,6 +1135,198 @@ class SocietyState extends ChangeNotifier {
       actorUserId: _actorId,
       targetUserId: userId,
       approve: approve,
+    );
+    notifyListeners();
+    return updated;
+  }
+
+  Future<UserModel> reviewResidentRegistrationAsync({
+    required String userId,
+    required bool approve,
+  }) async {
+    if (_remoteSessionActive) {
+      if (!canVerifyResidents) {
+        throw const SocietyAccessException(
+          'You do not have permission to review resident requests.',
+        );
+      }
+      try {
+        final raw = await _apiClient.reviewResident(userId, approve);
+        final updated = RemoteMappers.parseUser(raw);
+        final idx = _remoteResidents.indexWhere((r) => r.id == userId);
+        if (idx != -1) {
+          _remoteResidents = [
+            ..._remoteResidents.take(idx),
+            updated,
+            ..._remoteResidents.skip(idx + 1),
+          ];
+        }
+        await refreshMembersAsync();
+        return updated;
+      } on SocietyApiException catch (e) {
+        await refreshMembersAsync();
+        throw SocietyAccessException(e.message);
+      }
+    }
+    return reviewResidentRegistration(userId: userId, approve: approve);
+  }
+
+  UserModel reviewCommitteeMember({
+    required String memberId,
+    required bool approve,
+  }) {
+    if (_remoteSessionActive) {
+      if (!isBuildingAdmin) {
+        throw const SocietyAccessException(
+          'Only the Building Admin can approve or reject committee members.',
+        );
+      }
+      final idx = _remoteCommitteeMembers.indexWhere((m) => m.id == memberId);
+      if (idx == -1) {
+        throw const SocietyAccessException('Committee member record not found.');
+      }
+      final target = _remoteCommitteeMembers[idx];
+      if (target.approvalStatus != ApprovalStatus.pending) {
+        throw SocietyAccessException(
+          'This committee approval request has already been processed as ${target.approvalStatus.label}.',
+        );
+      }
+      final updated = target.copyWith(
+        approvalStatus:
+            approve ? ApprovalStatus.approved : ApprovalStatus.rejected,
+        canVerifyResidents: approve,
+        canManageCommittee: false,
+        isSocietyAdmin: false,
+      );
+      _remoteCommitteeMembers = [
+        ..._remoteCommitteeMembers.take(idx),
+        updated,
+        ..._remoteCommitteeMembers.skip(idx + 1),
+      ];
+      _runRemote(() => _apiClient.reviewCommitteeMember(memberId, approve));
+      notifyListeners();
+      return updated;
+    }
+    final updated = _backend.reviewCommitteeMember(
+      actorUserId: _actorId,
+      targetMemberId: memberId,
+      approve: approve,
+    );
+    notifyListeners();
+    return updated;
+  }
+
+  Future<UserModel> reviewCommitteeMemberAsync({
+    required String memberId,
+    required bool approve,
+  }) async {
+    if (_remoteSessionActive) {
+      if (!isBuildingAdmin) {
+        throw const SocietyAccessException(
+          'Only the Building Admin can approve or reject committee members.',
+        );
+      }
+      try {
+        final raw = await _apiClient.reviewCommitteeMember(memberId, approve);
+        final updated = RemoteMappers.parseUser(raw);
+        await refreshMembersAsync();
+        return updated;
+      } on SocietyApiException catch (e) {
+        await refreshMembersAsync();
+        throw SocietyAccessException(e.message);
+      }
+    }
+    return reviewCommitteeMember(memberId: memberId, approve: approve);
+  }
+
+  Future<UserModel> reviewCommitteeApplicantAsync({
+    required String userId,
+    required bool approve,
+    String? assignedDesignation,
+    bool canVerifyResidents = true,
+    bool canManageCommittee = false,
+  }) async {
+    if (_remoteSessionActive) {
+      if (!isBuildingAdmin) {
+        throw const SocietyAccessException(
+          'Only the Building Admin can review committee requests.',
+        );
+      }
+      try {
+        final raw = await _apiClient.reviewCommitteeApplicant(userId, {
+          'approve': approve,
+          'assignedDesignation': ?assignedDesignation,
+          'canVerifyResidents': canVerifyResidents,
+          'canManageCommittee': false,
+        });
+        final updated = RemoteMappers.parseUser(raw);
+        await refreshMembersAsync();
+        return updated;
+      } on SocietyApiException catch (e) {
+        await refreshMembersAsync();
+        throw SocietyAccessException(e.message);
+      }
+    }
+    return reviewCommitteeApplicant(
+      userId: userId,
+      approve: approve,
+      assignedDesignation: assignedDesignation,
+      canVerifyResidents: canVerifyResidents,
+      canManageCommittee: canManageCommittee,
+    );
+  }
+
+  Future<UserModel> updateCommitteeDesignationAsync({
+    required String memberId,
+    required String designation,
+  }) async {
+    if (_remoteSessionActive) {
+      if (!isBuildingAdmin) {
+        throw const SocietyAccessException(
+          'Only the Building Admin can change committee designations.',
+        );
+      }
+      final idx = _remoteCommitteeMembers.indexWhere((m) => m.id == memberId);
+      if (idx == -1) {
+        throw const SocietyAccessException('Committee member record not found.');
+      }
+      final target = _remoteCommitteeMembers[idx];
+      if (target.id == _currentUser?.id ||
+          target.id == currentSociety?.buildingAdminId) {
+        throw const SocietyAccessException(
+          'Building Admin designation cannot be changed here.',
+        );
+      }
+      if (!target.isApproved) {
+        throw const SocietyAccessException(
+          'Approve this committee member before changing their designation.',
+        );
+      }
+      try {
+        await _apiClient.promoteResident(memberId, {
+          'designation': designation,
+          'canVerifyResidents': target.canVerifyResidents,
+          'canManageCommittee': false,
+        });
+        if (!target.canVerifyResidents) {
+          await _apiClient.updateCommitteePermissions(memberId, {
+            'canVerifyResidents': false,
+            'canManageCommittee': false,
+          });
+        }
+        await refreshMembersAsync();
+        return _remoteCommitteeMembers.firstWhere(
+          (m) => m.id == memberId,
+          orElse: () => target.copyWith(designation: designation),
+        );
+      } on SocietyApiException catch (e) {
+        throw SocietyAccessException(e.message);
+      }
+    }
+    final updated = _backend.updateCommitteeDesignation(
+      actorUserId: _actorId,
+      memberId: memberId,
+      designation: designation,
     );
     notifyListeners();
     return updated;

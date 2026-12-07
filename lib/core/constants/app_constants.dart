@@ -20,10 +20,18 @@ class AppConstants {
   static const String societyName = 'Azure Heights Co-op Housing Society';
   static const String societyAddress = 'Sector 18, Kharghar, Navi Mumbai - 410210';
   static const String societyRegNo = 'MH/NM/HSG/2021/48291';
+  static const List<String> committeeDesignations = [
+    'Chairman',
+    'Vice Chairman',
+    'Secretary',
+    'Treasurer',
+    'Committee Member',
+  ];
 
   // Firebase Firestore collection names
   static const String colSocieties = 'societies';
   static const String colUsers = 'users';
+  static const String colApprovalRequests = 'approval_requests';
   static const String colBuildingsFlats = 'buildings_flats';
   static const String colAnnouncements = 'announcements';
   static const String colDocuments = 'documents';
@@ -50,7 +58,7 @@ class AppConstants {
   // Python FastAPI / Scikit-learn / NLTK backend configuration
   static const String _configuredApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://hope-essay-workers-biodiversity.trycloudflare.com',
+    defaultValue: '',
   );
   static String get apiBaseUrl {
     if (_configuredApiBaseUrl.isNotEmpty) {
@@ -73,6 +81,7 @@ class AppConstants {
   static String get aiBaseUrlPlaceholder => apiBaseUrl;
   static const String apiAuthRegisterSociety = '/api/v1/auth/register-society';
   static const String apiAuthRegisterResident = '/api/v1/auth/register-resident';
+  static const String apiAuthResidentCodeLogin = '/api/v1/auth/resident-code-login';
   static const String apiAuthRegisterCommittee = '/api/v1/auth/register-committee';
   static const String apiAuthSessionSync = '/api/v1/auth/session-sync';
   static const String apiAnnouncements = '/api/v1/announcements';
@@ -117,6 +126,7 @@ enum OwnershipStatus {
 
 enum CommitteePosition {
   chairman('Chairman'),
+  viceChairman('Vice Chairman'),
   secretary('Secretary'),
   treasurer('Treasurer'),
   member('Committee Member');

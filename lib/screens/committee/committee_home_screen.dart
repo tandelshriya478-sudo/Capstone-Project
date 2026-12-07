@@ -24,8 +24,9 @@ class CommitteeHomeScreen extends StatelessWidget {
     final s = state.strings;
     final user = state.currentUser;
 
-    final pendingResidents =
-        state.pendingResidentsCount + state.pendingCommitteeCount;
+    final pendingResidents = state.pendingResidentsCount;
+    final pendingCommittee = state.pendingCommitteeApprovalsCount;
+    final pendingTotal = pendingResidents + pendingCommittee;
     final pendingWorkers =
         state.domesticWorkers.where((w) => !w.isVerified).length;
     final pendingListings =
@@ -68,7 +69,7 @@ class CommitteeHomeScreen extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${user?.designation ?? s.tr('committee_member')} • ${state.currentSociety?.name ?? s.tr('society_name')} (${state.currentSociety?.id ?? AppConstants.defaultSocietyId})',
+                          '${state.isBuildingAdmin ? 'Building Admin' : (user?.designation ?? s.tr('committee_member'))} • ${state.currentSociety?.name ?? s.tr('society_name')} (${state.currentSociety?.id ?? AppConstants.defaultSocietyId})',
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 12,
@@ -160,9 +161,9 @@ class CommitteeHomeScreen extends StatelessWidget {
             Expanded(
               child: StatCard(
                 title: s.tr('pending_approvals'),
-                value: '${pendingResidents + pendingWorkers + pendingListings}',
+                value: '${pendingTotal + pendingWorkers + pendingListings}',
                 subtitle:
-                    '$pendingResidents residents • $pendingWorkers ${s.tr('dom_workers')} • $pendingListings ${s.tr('properties')}',
+                    '$pendingResidents residents • $pendingCommittee committee • $pendingWorkers ${s.tr('dom_workers')}',
                 icon: Icons.pending_actions_rounded,
                 accentColor: AppTheme.warning,
                 onTap: () => Navigator.push(
@@ -170,6 +171,78 @@ class CommitteeHomeScreen extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (_) => const MemberManagementScreen(),
                   ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        SectionHeader(
+          title: 'Dashboard Overview',
+          actionLabel: state.isBuildingAdmin ? 'Building Admin' : 'Committee',
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _overviewMetricTile(
+              context,
+              label: 'Total Residents',
+              value: '${state.totalResidentsCount}',
+              color: AppTheme.accentColor(context),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MemberManagementScreen(initialTab: 1),
+                ),
+              ),
+            ),
+            _overviewMetricTile(
+              context,
+              label: 'Approved Residents',
+              value: '${state.approvedResidentsCount}',
+              color: AppTheme.success,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MemberManagementScreen(initialTab: 1),
+                ),
+              ),
+            ),
+            _overviewMetricTile(
+              context,
+              label: 'Pending Resident Requests',
+              value: '${state.pendingResidentsCount}',
+              color: AppTheme.warning,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MemberManagementScreen(initialTab: 0),
+                ),
+              ),
+            ),
+            _overviewMetricTile(
+              context,
+              label: 'Total Committee Members',
+              value: '${state.totalCommitteeMembersCount}',
+              color: AppTheme.skySecondary,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MemberManagementScreen(initialTab: 2),
+                ),
+              ),
+            ),
+            _overviewMetricTile(
+              context,
+              label: 'Pending Committee Approvals',
+              value: '${state.pendingCommitteeApprovalsCount}',
+              color: AppTheme.danger,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MemberManagementScreen(initialTab: 3),
                 ),
               ),
             ),
@@ -189,13 +262,58 @@ class CommitteeHomeScreen extends StatelessWidget {
             _actionTile(
               context,
               Icons.how_to_reg_rounded,
-              'Residents',
+              'Resident Approval Requests',
               () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const MemberManagementScreen(),
+                  builder: (_) => const MemberManagementScreen(initialTab: 0),
                 ),
               ),
+            ),
+            _actionTile(
+              context,
+              Icons.groups_rounded,
+              'Resident Management',
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MemberManagementScreen(initialTab: 1),
+                ),
+              ),
+            ),
+            _actionTile(
+              context,
+              Icons.admin_panel_settings_rounded,
+              'Committee Management',
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MemberManagementScreen(initialTab: 2),
+                ),
+              ),
+            ),
+            _actionTile(
+              context,
+              Icons.verified_user_outlined,
+              'Committee Approval Requests',
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MemberManagementScreen(initialTab: 3),
+                ),
+              ),
+            ),
+            _actionTile(
+              context,
+              Icons.domain_rounded,
+              'Building Details',
+              () => _showBuildingDetailsDialog(context),
+            ),
+            _actionTile(
+              context,
+              Icons.settings_outlined,
+              'Settings',
+              () => onSwitchTab(4),
             ),
             _actionTile(
               context,
@@ -387,6 +505,128 @@ class CommitteeHomeScreen extends StatelessWidget {
                 color: AppTheme.headingColor(context),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _overviewMetricTile(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    final screenW = MediaQuery.of(context).size.width;
+    final cols = screenW >= 960 ? 5 : (screenW >= 600 ? 3 : 2);
+    final width = (screenW - 32 - (cols - 1) * 10) / cols;
+    return SizedBox(
+      width: width.clamp(120.0, 260.0),
+      child: AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                fontFamily: AppTheme.fontHeading,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textSecondaryColor(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showBuildingDetailsDialog(BuildContext context) {
+    final state = StateScope.of(context);
+    final society = state.currentSociety;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Building Details'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildingInfoRow(ctx, 'Building Name', society?.name ?? '-'),
+            _buildingInfoRow(ctx, 'Society ID', society?.id ?? '-'),
+            _buildingInfoRow(
+              ctx,
+              'Address',
+              (society?.address != null && society!.address!.isNotEmpty)
+                  ? society.address!
+                  : 'Not specified',
+            ),
+            _buildingInfoRow(
+              ctx,
+              'Wings',
+              (society != null && society.wings.isNotEmpty)
+                  ? society.wings.join(', ')
+                  : 'Main Building',
+            ),
+            _buildingInfoRow(
+              ctx,
+              'Residents',
+              '${state.approvedResidentsCount} approved / ${state.totalResidentsCount} total',
+            ),
+            _buildingInfoRow(
+              ctx,
+              'Committee',
+              '${state.totalCommitteeMembersCount} members',
+            ),
+            if (state.isBuildingAdmin &&
+                society != null &&
+                society.committeeInviteCode.isNotEmpty)
+              _buildingInfoRow(
+                ctx,
+                'Committee Invite Code',
+                society.committeeInviteCode,
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildingInfoRow(BuildContext context, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: RichText(
+        text: TextSpan(
+          style: TextStyle(
+            fontSize: 13,
+            color: AppTheme.textPrimaryColor(context),
+          ),
+          children: [
+            TextSpan(
+              text: '$label: ',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            TextSpan(text: value),
           ],
         ),
       ),

@@ -426,14 +426,15 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
               ...CommitteePosition.values.map((pos) {
                 final selected = _selectedPosition == pos;
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: 5),
                   child: InkWell(
                     onTap: () => setState(() => _selectedPosition = pos),
                     borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                     child: AnimatedContainer(
                       duration: AppTheme.durationState,
                       curve: AppTheme.curveState,
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
                       decoration: BoxDecoration(
                         color: selected
                             ? AppTheme.softSkyColor(context)
@@ -659,6 +660,8 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
     switch (pos) {
       case CommitteePosition.chairman:
         return Icons.gavel_rounded;
+      case CommitteePosition.viceChairman:
+        return Icons.supervisor_account_rounded;
       case CommitteePosition.secretary:
         return Icons.assignment_ind_rounded;
       case CommitteePosition.treasurer:
@@ -672,6 +675,8 @@ class _CommitteeRegisterScreenState extends State<CommitteeRegisterScreen> {
     switch (pos) {
       case CommitteePosition.chairman:
         return 'Society chairperson & governance oversight';
+      case CommitteePosition.viceChairman:
+        return 'Deputy chairperson & governance coordination';
       case CommitteePosition.secretary:
         return 'Operations, notices, MOM/AGM & member verification';
       case CommitteePosition.treasurer:

@@ -4,6 +4,7 @@ class SocietyModel {
   final String? address;
   final int? buildingCount;
   final List<String> wings;
+  final String buildingAdminId;
   final String committeeInviteCode;
   final String createdByUserId;
   final DateTime createdAt;
@@ -14,10 +15,11 @@ class SocietyModel {
     this.address,
     this.buildingCount,
     this.wings = const [],
-    required this.committeeInviteCode,
+    String? buildingAdminId,
+    this.committeeInviteCode = '',
     required this.createdByUserId,
     required this.createdAt,
-  });
+  }) : buildingAdminId = buildingAdminId ?? createdByUserId;
 
   static List<String> generateWings(int? count) {
     if (count == null || count <= 0) return const [];
@@ -30,6 +32,7 @@ class SocietyModel {
   }
 
   SocietyModel copyWith({
+    String? buildingAdminId,
     String? committeeInviteCode,
   }) {
     return SocietyModel(
@@ -38,6 +41,7 @@ class SocietyModel {
       address: address,
       buildingCount: buildingCount,
       wings: wings,
+      buildingAdminId: buildingAdminId ?? this.buildingAdminId,
       committeeInviteCode: committeeInviteCode ?? this.committeeInviteCode,
       createdByUserId: createdByUserId,
       createdAt: createdAt,
@@ -50,23 +54,27 @@ class SocietyModel {
         'address': address,
         'buildingCount': buildingCount,
         'wings': wings,
+        'buildingAdminId': buildingAdminId,
         'committeeInviteCode': committeeInviteCode,
         'createdByUserId': createdByUserId,
         'createdAt': createdAt.toIso8601String(),
       };
 
-  factory SocietyModel.fromJson(Map<String, dynamic> json) => SocietyModel(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        address: json['address'] as String?,
-        buildingCount: json['buildingCount'] as int?,
-        wings: (json['wings'] as List<dynamic>?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            const [],
-        committeeInviteCode:
-            (json['committeeInviteCode'] as String?) ?? '',
-        createdByUserId: json['createdByUserId'] as String,
-        createdAt: DateTime.parse(json['createdAt'] as String),
-      );
+  factory SocietyModel.fromJson(Map<String, dynamic> json) {
+    final creator = (json['createdByUserId'] as String?) ?? '';
+    return SocietyModel(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      address: json['address'] as String?,
+      buildingCount: json['buildingCount'] as int?,
+      wings: (json['wings'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      buildingAdminId: (json['buildingAdminId'] as String?) ?? creator,
+      committeeInviteCode: (json['committeeInviteCode'] as String?) ?? '',
+      createdByUserId: creator,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+    );
+  }
 }

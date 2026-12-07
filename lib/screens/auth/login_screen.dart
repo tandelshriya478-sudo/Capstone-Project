@@ -11,6 +11,7 @@ import 'auth_widgets.dart';
 import 'committee_register_screen.dart';
 import 'forgot_password_screen.dart';
 import 'language_selection_screen.dart';
+import 'pending_approval_screen.dart';
 import 'register_screen.dart';
 import 'society_register_screen.dart';
 
@@ -105,6 +106,8 @@ class _LoginScreenState extends State<LoginScreen> {
           MaterialPageRoute(
             builder: (_) => AuthStatusScreen(
               type: AuthStatusType.registrationRejected,
+              user: outcome.user,
+              society: outcome.society,
               customMessage: outcome.message,
             ),
           ),
@@ -263,6 +266,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       isLoading: _isSubmitting,
                       onPressed: _submitLogin,
                       label: s.tr('sign_in'),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _isSubmitting
+                          ? null
+                          : _showResidentCodeLoginDialog,
+                      icon: const Icon(Icons.badge_outlined, size: 18),
+                      label: const Text('Login with Resident Code'),
                     ),
                   ],
                 ),
@@ -438,6 +449,123 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showResidentCodeLoginDialog() async {
+    final codeKey = GlobalKey<FormState>();
+    final codeCtrl = TextEditingController();
+    String? dialogError;
+    bool isChecking = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Resident Code Login'),
+          content: Form(
+            key: codeKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Enter your Resident Code to fetch your registered details, view approval status, or access your Resident Dashboard.',
+                  style: TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: codeCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  validator: (v) =>
+                      Validators.requiredField(v, 'Resident Code'),
+                  decoration: const InputDecoration(
+                    labelText: 'Resident Code *',
+                    hintText: 'e.g. RES-AHCHS001-A402',
+                    prefixIcon: Icon(Icons.badge_outlined),
+                  ),
+                ),
+                if (isChecking) ...[
+                  const SizedBox(height: 12),
+                  const LinearProgressIndicator(),
+                ],
+                if (dialogError != null) ...[
+                  const SizedBox(height: 8),
+                  AppAlertBanner(
+                    message: dialogError!,
+                    variant: AppAlertVariant.error,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: isChecking ? null : () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: isChecking
+                  ? null
+                  : () async {
+                      if (!(codeKey.currentState?.validate() ?? false)) return;
+                      setDlg(() {
+                        dialogError = null;
+                        isChecking = true;
+                      });
+                      final outcome = await StateScope.read(context)
+                          .loginWithResidentCodeAsync(
+                        residentCode: codeCtrl.text,
+                      );
+                      if (!ctx.mounted || !mounted) return;
+                      setDlg(() => isChecking = false);
+
+                      switch (outcome.status) {
+                        case AuthStatus.authenticated:
+                          Navigator.pop(ctx);
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (_) => const LanguageSelectionScreen(),
+                            ),
+                          );
+                          break;
+                        case AuthStatus.pendingApproval:
+                          Navigator.pop(ctx);
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PendingApprovalScreen(
+                                user: outcome.user!,
+                                society: outcome.society!,
+                              ),
+                            ),
+                          );
+                          break;
+                        case AuthStatus.rejected:
+                          Navigator.pop(ctx);
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AuthStatusScreen(
+                                type: AuthStatusType.registrationRejected,
+                                user: outcome.user,
+                                society: outcome.society,
+                                customMessage: outcome.message,
+                              ),
+                            ),
+                          );
+                          break;
+                        case AuthStatus.invalidCredentials:
+                          setDlg(() {
+                            dialogError = outcome.message ??
+                                'Resident Code not found.';
+                          });
+                          break;
+                      }
+                    },
+              child: const Text('Continue'),
+            ),
+          ],
         ),
       ),
     );

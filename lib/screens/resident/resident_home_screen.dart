@@ -59,7 +59,7 @@ class ResidentHomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '$myFlat • ${state.currentSociety?.name ?? s.tr('society_name')}',
+                          '$myFlat • ${state.currentSociety?.name ?? s.tr('society_name')}${user?.residentCode != null && user!.residentCode!.isNotEmpty ? ' • ${user.residentCode!}' : ''}',
                           style: const TextStyle(
                             color: AppTheme.darkPrimary,
                             fontSize: 12.5,
@@ -303,6 +303,55 @@ class ResidentHomeScreen extends StatelessWidget {
               ),
             ),
         const SizedBox(height: 8),
+        if (user != null) ...[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.badge_outlined,
+                        size: 18, color: AppTheme.accentColor(context)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        s.tr('member_details'),
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.headingColor(context),
+                        ),
+                      ),
+                    ),
+                    StatusBadge(
+                      label: user.approvalStatus.label,
+                      textColor: AppTheme.successTextColor(context),
+                      bgColor: AppTheme.softSuccessColor(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${user.name} • Flat ${user.flatNumber}${user.wing != 'N/A' && user.wing.isNotEmpty ? ' (${user.wing})' : ''}',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.headingColor(context),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${state.currentSociety?.name ?? s.tr('society_name')} • ${user.phone} • ${user.email}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textSecondaryColor(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         AppCard(
           color: AppTheme.softSkyColor(context).withValues(alpha: 0.55),
           borderColor: AppTheme.accentColor(context).withValues(alpha: 0.35),

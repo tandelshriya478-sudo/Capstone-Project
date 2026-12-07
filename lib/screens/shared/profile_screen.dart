@@ -97,11 +97,18 @@ class ProfileScreen extends StatelessWidget {
                 'Society ID',
                 society?.id ?? AppConstants.defaultSocietyId,
               ),
+              if (user?.residentCode != null && user!.residentCode!.isNotEmpty)
+                _infoRow(
+                  context,
+                  Icons.qr_code_rounded,
+                  'Resident Code',
+                  user.residentCode!,
+                ),
               _infoRow(
                 context,
                 Icons.phone_outlined,
-                s.tr('phone'),
-                user?.phone ?? '-',
+                'Contact',
+                '${user?.phone ?? '-'} • ${user?.email ?? '-'}',
               ),
               _infoRow(
                 context,
@@ -115,7 +122,7 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         AppCard(
           child: Row(
             children: [
@@ -229,6 +236,58 @@ class ProfileScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  Icon(Icons.domain_rounded,
+                      size: 18, color: AppTheme.accentColor(context)),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Building Details',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.headingColor(context),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _infoRow(
+                context,
+                Icons.apartment_rounded,
+                'Building Name',
+                society?.name ?? s.tr('society_name'),
+              ),
+              if (society?.address != null && society!.address!.isNotEmpty)
+                _infoRow(
+                  context,
+                  Icons.location_on_outlined,
+                  'Address',
+                  society.address!,
+                ),
+              _infoRow(
+                context,
+                Icons.layers_outlined,
+                'Wings',
+                society != null && society.wings.isNotEmpty
+                    ? society.wings.join(', ')
+                    : 'Main Building',
+              ),
+              if (state.isBuildingAdmin)
+                _infoRow(
+                  context,
+                  Icons.admin_panel_settings_outlined,
+                  'Role',
+                  'Building Admin',
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
                   Icon(Icons.integration_instructions_outlined,
                       color: AppTheme.accentColor(context)),
                   const SizedBox(width: 8),
@@ -278,7 +337,7 @@ class ProfileScreen extends StatelessWidget {
   Widget _infoRow(
       BuildContext context, IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
           Icon(icon, size: 18, color: AppTheme.skySecondary),
