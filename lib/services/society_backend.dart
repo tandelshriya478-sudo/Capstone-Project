@@ -653,10 +653,7 @@ class SocietyBackend {
         canVerifyResidents: false,
         canManageCommittee: false,
       );
-        isSocietyAdmin: false,
-        canVerifyResidents: false,
-        canManageCommittee: false,
-      );
+
       _insertUserWithPassword(member, draft.password);
       createdMembers.add(member);
     }
@@ -719,7 +716,6 @@ class SocietyBackend {
       approvalStatus: ApprovalStatus.pending,
       residentCode: resolvedCode,
       ownershipStatus: ownershipStatus,
-      residentCode: resolvedCode,
       createdAt: DateTime.now(),
       isSocietyAdmin: false,
       canVerifyResidents: false,
@@ -817,6 +813,8 @@ class SocietyBackend {
       case ApprovalStatus.rejected:
         return AuthOutcome.rejected(
           'Your resident request for ${society.name} (${society.id}) was rejected.',
+          user: matched.user,
+          society: society,
         );
       case ApprovalStatus.approved:
         return AuthOutcome.authenticated(matched.user, society);
@@ -889,59 +887,7 @@ class SocietyBackend {
         return AuthOutcome.authenticated(matched.user, society);
     }
   }
-
-  AuthOutcome loginWithResidentCode({required String residentCode}) {
-    final cleaned = residentCode.trim().toUpperCase();
-    if (cleaned.isEmpty) {
-      return AuthOutcome.invalidCredentials('Please enter your Resident Code.');
-    }
-    UserModel? matched;
-    for (final rec in _users.values) {
-      if ((rec.user.residentCode ?? '').toUpperCase() == cleaned) {
-        matched = rec.user;
-        break;
-      }
-    }
-    if (matched == null) {
-      return AuthOutcome.invalidCredentials(
-        'No resident registration found for Resident Code "$cleaned".',
-      );
-    }
-    final society = _societies[matched.societyId];
-    if (society == null) {
-      return AuthOutcome.invalidCredentials(
-        'Associated building could not be found.',
-      );
-    }
-    switch (matched.approvalStatus) {
-      case ApprovalStatus.pending:
-        return AuthOutcome.pendingApproval(matched, society);
-      case ApprovalStatus.rejected:
-        return AuthOutcome.rejected(
-          'Your resident registration request for ${society.name} (${society.id}) was rejected.',
-          user: matched,
-          society: society,
-        );
-      case ApprovalStatus.approved:
-        return AuthOutcome.authenticated(matched, society);
-    }
-  }
-
-  UserModel _requireBuildingAdminActor(String? actorUserId) {
-    final actor = _requireCommitteeActor(
-      actorUserId,
-      requireManageCommittee: true,
-    );
-    final society = _societies[actor.societyId];
-    if (!actor.isSocietyAdmin ||
-        society == null ||
-        society.buildingAdminId != actor.id) {
-      throw const SocietyAccessException(
-        'Access denied. Only the Building Admin can perform this action.',
-      );
-    }
-    return actor;
-  }
+  
 
   // -------------------- RBAC & ISOLATION GUARDS --------------------
 

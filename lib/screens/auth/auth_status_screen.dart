@@ -145,13 +145,6 @@ class AuthStatusScreen extends StatelessWidget {
                           'Position',
                           user!.requestedPosition!,
                         ),
-                      if (user?.residentCode != null &&
-                          user!.residentCode!.isNotEmpty)
-                        _detailRow(
-                          context,
-                          'Resident Code',
-                          user!.residentCode!,
-                        ),
                       if (user != null)
                         _detailRow(
                           context,

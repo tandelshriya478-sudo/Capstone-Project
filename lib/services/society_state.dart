@@ -600,7 +600,7 @@ class SocietyState extends ChangeNotifier {
                   'email': m.email.trim(),
                   'phone': m.phone.trim(),
                   'designation': m.designation.trim(),
-                  if (flat != null) 'flatNumber': flat,
+                  'flatNumber': ?flat,
                   if (m.residentCode != null &&
                       m.residentCode!.trim().isNotEmpty)
                     'residentCode': m.residentCode!.trim().toUpperCase(),
@@ -1260,8 +1260,7 @@ class SocietyState extends ChangeNotifier {
       try {
         final raw = await _apiClient.reviewCommitteeApplicant(userId, {
           'approve': approve,
-          if (assignedDesignation != null)
-            'assignedDesignation': assignedDesignation,
+          'assignedDesignation': ?assignedDesignation,
           'canVerifyResidents': canVerifyResidents,
           'canManageCommittee': false,
         });

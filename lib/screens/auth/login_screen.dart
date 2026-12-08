@@ -458,7 +458,7 @@ icon: const Icon(Icons.badge_outlined, size: 18),
     final codeKey = GlobalKey<FormState>();
     final codeCtrl = TextEditingController();
     String? dialogError;
-bool isChecking = false;
+    bool isChecking = false;
 
     await showDialog<void>(
       context: context,
@@ -472,7 +472,7 @@ bool isChecking = false;
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-'Enter your Resident Code to fetch your registered details, view approval status, or access your Resident Dashboard.',
+                  'Enter your Resident Code to fetch your registered details, view approval status, or access your Resident Dashboard.',
                   style: TextStyle(fontSize: 13),
                 ),
                 const SizedBox(height: 12),
@@ -487,17 +487,15 @@ bool isChecking = false;
                     prefixIcon: Icon(Icons.badge_outlined),
                   ),
                 ),
-if (isChecking) ...[
-  const SizedBox(height: 12),
-  const LinearProgressIndicator(),
-],
-if (dialogError != null) ...[
-  const SizedBox(height: 8),
-  AppAlertBanner(
-    message: dialogError!,
-    variant: AppAlertVariant.error,
-  ),
-],
+                if (isChecking) ...[
+                  const SizedBox(height: 12),
+                  const LinearProgressIndicator(),
+                ],
+                if (dialogError != null) ...[
+                  const SizedBox(height: 8),
+                  AppAlertBanner(
+                    message: dialogError!,
+                    variant: AppAlertVariant.error,
                   ),
                 ],
               ],

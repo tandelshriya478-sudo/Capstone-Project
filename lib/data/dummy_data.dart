@@ -39,7 +39,6 @@ class DummyData {
     approvalStatus: ApprovalStatus.approved,
     residentCode: 'RES-AHCHS001-A402',
     ownershipStatus: OwnershipStatus.owner,
-    residentCode: 'RES-AHCHS001-A402',
   );
 
   static const UserModel demoCommittee = UserModel(
