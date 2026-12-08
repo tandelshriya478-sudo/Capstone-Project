@@ -10,7 +10,8 @@ from app.ai_ml.complaint_classifier import ComplaintClassifier
 from app.ai_ml.priority_predictor import PriorityPredictor
 from app.config import Settings, get_settings
 from app.database.firebase_client import FirebaseService
-from app.database.repository import build_repository
+from app.database.postgres_repository import PostgresRepository
+from app.database.repository import LocalJsonRepository, build_repository
 from app.nlp.chatbot import SocietyChatbot
 from app.nlp.doc_search import NlpDocumentSearch
 from app.nlp.preprocessor import NltkTextPreprocessor
@@ -26,6 +27,7 @@ from app.routes import (
     notifications,
     services_ops,
     societies,
+    support,
 )
 from app.services.analytics_service import SocietyAnalyticsService
 from app.services.auth_service import AuthAndMemberService
@@ -33,6 +35,7 @@ from app.services.billing_service import BillingService
 from app.services.complaint_service import ComplaintService
 from app.services.notification_service import NotificationService
 from app.services.society_service import SocietyOperationsService
+from app.services.support_service import SupportService
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -78,6 +81,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         classifier=complaint_classifier,
         priority_predictor=priority_predictor,
     )
+    support_service = SupportService(
+        repo,
+        notifications_service,
+        max_audio_mb=cfg.max_attachment_mb,
+    )
 
     app.state.settings = cfg
     app.state.firebase = firebase
@@ -92,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.chatbot = chatbot
     app.state.doc_search = doc_search
     app.state.complaint_service = complaint_service
+    app.state.support_service = support_service
 
     app.include_router(auth.router)
     app.include_router(societies.router)
@@ -102,17 +111,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(events_documents.router)
     app.include_router(notifications.router)
     app.include_router(services_ops.router)
+    app.include_router(support.router)
     app.include_router(ai_ml.router)
     app.include_router(ai_nlp.router)
 
     @app.get("/health", tags=["Health"])
+    @app.get("/api/v1/health", tags=["Health"])
     def health_check() -> dict:
+        if isinstance(repo, PostgresRepository):
+            persistence_mode = "postgres"
+            db_ok, db_error = repo.ping()
+        elif firebase.enabled:
+            persistence_mode = "firestore"
+            db_ok, db_error = True, None
+        elif isinstance(repo, LocalJsonRepository):
+            persistence_mode = "local_json"
+            db_ok, db_error = True, None
+        else:
+            persistence_mode = "memory"
+            db_ok, db_error = True, None
+
         return {
-            "status": "ok",
+            "status": "ok" if db_ok else "degraded",
             "service": cfg.app_name,
             "version": cfg.app_version,
             "firebaseEnabled": firebase.enabled,
-            "persistenceMode": "firestore" if firebase.enabled else "memory",
+            "persistenceMode": persistence_mode,
+            "databaseConnected": db_ok,
+            "databaseError": db_error,
         }
 
     # Optional unified web hosting: serve built Flutter web bundle (`build/web`)

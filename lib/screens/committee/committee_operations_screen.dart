@@ -6,6 +6,7 @@ import '../shared/accounts_screen.dart';
 import '../shared/announcements_screen.dart';
 import '../shared/documents_screen.dart';
 import '../shared/domestic_workers_screen.dart';
+import '../shared/help_support_screen.dart';
 import '../shared/parking_screen.dart';
 import '../shared/properties_screen.dart';
 import '../shared/staff_screen.dart';
@@ -97,6 +98,14 @@ class CommitteeOperationsScreen extends StatelessWidget {
         icon: Icons.home_work_rounded,
         color: AppTheme.accentColor(context),
         builder: (_) => const PropertiesScreen(allowManagement: true),
+      ),
+      _OperationItem(
+        title: 'Help & Support + Voice Desk',
+        subtitle: 'Manage resident support tickets and voice messages',
+        badge: '${state.supportIssues.length} Tickets',
+        icon: Icons.support_agent_rounded,
+        color: AppTheme.skySecondary,
+        builder: (_) => const HelpSupportScreen(allowManagement: true),
       ),
     ];
 

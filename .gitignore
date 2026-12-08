@@ -46,3 +46,16 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Python / Environment / Secrets (NEVER commit .env)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+.local_db.json
+*.local_db.json
+.local_jwt_secret

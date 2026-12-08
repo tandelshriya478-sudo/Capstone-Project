@@ -810,3 +810,74 @@ class DocumentMatchOut(BaseModel):
     relevanceScore: float
     matchedSnippet: str
     matchedKeywords: List[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Help & Support Issues and Voice Messages
+# ---------------------------------------------------------------------------
+
+
+class SupportIssueStatus(str, Enum):
+    OPEN = "open"
+    IN_PROGRESS = "inProgress"
+    RESOLVED = "resolved"
+    CLOSED = "closed"
+
+
+class SupportIssueCreate(BaseModel):
+    category: str = Field(default="General", min_length=2, max_length=60)
+    subject: str = Field(..., min_length=3, max_length=200)
+    description: str = Field(..., min_length=5, max_length=4000)
+    priority: ComplaintPriority = ComplaintPriority.MEDIUM
+
+
+class SupportIssueUpdate(BaseModel):
+    status: SupportIssueStatus
+    resolutionNote: Optional[str] = Field(default=None, max_length=2000)
+
+
+class SupportIssueOut(BaseModel):
+    id: str
+    societyId: str
+    userId: str
+    userName: str
+    flatNumber: str
+    category: str
+    subject: str
+    description: str
+    priority: ComplaintPriority
+    status: SupportIssueStatus
+    resolutionNote: Optional[str] = None
+    resolvedById: Optional[str] = None
+    createdAt: datetime
+    updatedAt: datetime
+    resolvedAt: Optional[datetime] = None
+
+
+class VoiceMessageCreate(BaseModel):
+    roomId: str = Field(default="general", min_length=1, max_length=80)
+    recipientScope: str = Field(default="society", min_length=2, max_length=40)
+    title: str = Field(default="Voice Note", min_length=1, max_length=200)
+    transcript: str = Field(default="", max_length=4000)
+    audioBase64: Optional[str] = None
+    audioUrl: Optional[str] = Field(default=None, max_length=500)
+    mimeType: str = Field(default="audio/m4a", min_length=3, max_length=80)
+    durationSeconds: int = Field(default=0, ge=0, le=600)
+
+
+class VoiceMessageOut(BaseModel):
+    id: str
+    societyId: str
+    senderId: str
+    senderName: str
+    senderRole: UserRole
+    flatNumber: str
+    roomId: str
+    recipientScope: str
+    title: str
+    transcript: str
+    audioBase64: Optional[str] = None
+    audioUrl: Optional[str] = None
+    mimeType: str
+    durationSeconds: int
+    createdAt: datetime

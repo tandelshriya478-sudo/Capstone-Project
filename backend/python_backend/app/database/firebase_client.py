@@ -69,6 +69,7 @@ class FirebaseService:
         return False
 
     def _initialize(self) -> None:
+        db_mode = self.settings.db_backend.strip().lower()
         mode = self.settings.firebase_backend_mode.strip().lower()
         if mode == "memory":
             if self.settings.is_production:
@@ -79,15 +80,23 @@ class FirebaseService:
             return
 
         has_creds = self._has_emulator_or_creds()
+        if db_mode == "postgres" and mode != "firebase" and not has_creds:
+            if self.settings.is_production and not self.settings.local_jwt_secret:
+                raise RuntimeError(
+                    "LOCAL_JWT_SECRET is required when running PostgreSQL mode in production without Firebase."
+                )
+            logger.info("FirebaseService running in local PBKDF2/JWT auth mode alongside PostgreSQL.")
+            return
+
         if mode == "firebase" and not has_creds:
             raise RuntimeError(
                 "FIREBASE_BACKEND_MODE=firebase requires Firebase credentials or emulator env vars."
             )
         if not has_creds:
-            if self.settings.is_production:
+            if self.settings.is_production and not self.settings.has_postgres_config:
                 raise RuntimeError("Firebase credentials are required in production.")
             logger.warning(
-                "No Firebase credentials/emulator configured; falling back to local memory mode for development."
+                "No Firebase credentials/emulator configured; falling back to local JWT auth mode."
             )
             return
 
@@ -140,8 +149,19 @@ class FirebaseService:
         _, actual = FirebaseService.hash_password(password, salt)
         return hmac.compare_digest(actual, expected_hash)
 
+    @property
+    def _allow_local_jwt_in_current_mode(self) -> bool:
+        if self.enabled:
+            return False
+        if not self.settings.is_production:
+            return True
+        return bool(self.settings.local_jwt_secret) and (
+            self.settings.db_backend.strip().lower() == "postgres"
+            or self.settings.has_postgres_config
+        )
+
     def create_local_token(self, uid: str, claims: Dict[str, Any]) -> str:
-        if self.enabled or self.settings.is_production:
+        if not self._allow_local_jwt_in_current_mode:
             raise RuntimeError("Local dev tokens are disabled in Firebase/production mode.")
         now = datetime.now(timezone.utc)
         payload = {
@@ -157,7 +177,7 @@ class FirebaseService:
         if self._test_token_verifier is not None:
             return self._test_token_verifier(id_token)
         if not self.enabled:
-            if self.settings.is_production:
+            if not self._allow_local_jwt_in_current_mode:
                 raise ValueError("Firebase Auth is required in production.")
             return jwt.decode(
                 id_token,

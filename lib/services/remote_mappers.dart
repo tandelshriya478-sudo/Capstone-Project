@@ -9,6 +9,7 @@ import '../models/parking_model.dart';
 import '../models/property_listing_model.dart';
 import '../models/society_model.dart';
 import '../models/staff_model.dart';
+import '../models/support_model.dart';
 import '../models/user_model.dart';
 
 /// Maps FastAPI JSON responses into existing Flutter domain models.
@@ -209,5 +210,44 @@ class RemoteMappers {
         phone: j['phone'].toString(),
         category: j['category'].toString(),
         isAvailable24x7: (j['isAvailable24x7'] as bool?) ?? true,
+      );
+
+  static SupportIssueModel parseSupportIssue(Map<String, dynamic> j) =>
+      SupportIssueModel(
+        id: j['id'].toString(),
+        societyId: j['societyId']?.toString() ?? '',
+        userId: j['userId']?.toString() ?? '',
+        userName: j['userName']?.toString() ?? '',
+        flatNumber: j['flatNumber']?.toString() ?? '',
+        category: j['category']?.toString() ?? 'General',
+        subject: j['subject']?.toString() ?? '',
+        description: j['description']?.toString() ?? '',
+        priority: j['priority']?.toString() ?? 'medium',
+        status: SupportIssueStatus.fromWire(j['status']?.toString()),
+        resolutionNote: j['resolutionNote']?.toString(),
+        resolvedById: j['resolvedById']?.toString(),
+        createdAt: _dt(j['createdAt']),
+        updatedAt: _dt(j['updatedAt']),
+        resolvedAt:
+            j['resolvedAt'] != null ? DateTime.tryParse(j['resolvedAt'].toString()) : null,
+      );
+
+  static VoiceMessageModel parseVoiceMessage(Map<String, dynamic> j) =>
+      VoiceMessageModel(
+        id: j['id'].toString(),
+        societyId: j['societyId']?.toString() ?? '',
+        senderId: j['senderId']?.toString() ?? '',
+        senderName: j['senderName']?.toString() ?? '',
+        senderRole: j['senderRole']?.toString() ?? 'resident',
+        flatNumber: j['flatNumber']?.toString() ?? '',
+        roomId: j['roomId']?.toString() ?? 'general',
+        recipientScope: j['recipientScope']?.toString() ?? 'society',
+        title: j['title']?.toString() ?? 'Voice Note',
+        transcript: j['transcript']?.toString() ?? '',
+        audioBase64: j['audioBase64']?.toString(),
+        audioUrl: j['audioUrl']?.toString(),
+        mimeType: j['mimeType']?.toString() ?? 'audio/m4a',
+        durationSeconds: (j['durationSeconds'] as num?)?.toInt() ?? 0,
+        createdAt: _dt(j['createdAt']),
       );
 }

@@ -372,6 +372,35 @@ class ApiClient {
   Future<List<Map<String, dynamic>>> listNotifications() =>
       getList(AppConstants.apiNotifications);
 
+  Future<List<Map<String, dynamic>>> listSupportIssues() =>
+      getList(AppConstants.apiSupportIssues);
+
+  Future<Map<String, dynamic>> createSupportIssue(
+    Map<String, dynamic> payload,
+  ) =>
+      postJson(AppConstants.apiSupportIssues, payload);
+
+  Future<Map<String, dynamic>> updateSupportIssue(
+    String issueId,
+    Map<String, dynamic> payload,
+  ) =>
+      patchJson('${AppConstants.apiSupportIssues}/$issueId', payload);
+
+  Future<List<Map<String, dynamic>>> listVoiceMessages({String? roomId}) {
+    final query = roomId != null && roomId.isNotEmpty
+        ? '?roomId=${Uri.encodeQueryComponent(roomId)}'
+        : '';
+    return getList('${AppConstants.apiSupportVoiceMessages}$query');
+  }
+
+  Future<Map<String, dynamic>> createVoiceMessage(
+    Map<String, dynamic> payload,
+  ) =>
+      postJson(AppConstants.apiSupportVoiceMessages, payload);
+
+  Future<void> deleteVoiceMessage(String messageId) =>
+      delete('${AppConstants.apiSupportVoiceMessages}/$messageId');
+
   Future<Map<String, dynamic>> getAnalyticsSummary() =>
       getJson(AppConstants.apiAnalyticsSummary);
 

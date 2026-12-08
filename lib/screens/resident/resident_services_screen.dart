@@ -8,6 +8,7 @@ import '../shared/announcements_screen.dart';
 import '../shared/documents_screen.dart';
 import '../shared/domestic_workers_screen.dart';
 import '../shared/emergency_contacts_screen.dart';
+import '../shared/help_support_screen.dart';
 import '../shared/parking_screen.dart';
 import '../shared/properties_screen.dart';
 import '../shared/staff_screen.dart';
@@ -83,6 +84,13 @@ class ResidentServicesScreen extends StatelessWidget {
         icon: Icons.emergency_rounded,
         color: AppTheme.danger,
         builder: (_) => const EmergencyContactsScreen(),
+      ),
+      _ServiceItem(
+        title: 'Help & Support Desk',
+        subtitle: 'Raise support tickets & send society voice messages',
+        icon: Icons.support_agent_rounded,
+        color: AppTheme.accentColor(context),
+        builder: (_) => const HelpSupportScreen(),
       ),
       _ServiceItem(
         title: s.tr('srv_ai_search'),

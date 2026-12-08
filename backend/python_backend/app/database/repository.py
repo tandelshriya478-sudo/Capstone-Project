@@ -450,9 +450,24 @@ class LocalJsonRepository(InMemoryRepository):
 
 
 def build_repository(firebase: FirebaseService) -> BaseRepository:
+    fb_mode = firebase.settings.firebase_backend_mode.strip().lower()
+    db_mode = firebase.settings.db_backend.strip().lower()
+
+    if fb_mode == "memory" or db_mode == "memory":
+        return InMemoryRepository()
+
+    if db_mode == "postgres" or (
+        db_mode == "auto" and firebase.settings.has_postgres_config
+    ):
+        from app.database.database import configure_database
+        from app.database.postgres_repository import PostgresRepository
+
+        engine, _ = configure_database(settings=firebase.settings)
+        return PostgresRepository(engine)
+
     if firebase.enabled and firebase.db is not None:
         return FirestoreRepository(firebase)
-    mode = firebase.settings.firebase_backend_mode.strip().lower()
-    if mode == "memory":
+
+    if fb_mode == "memory":
         return InMemoryRepository()
     return LocalJsonRepository(firebase.settings.local_db_path)

@@ -16,6 +16,7 @@ import '../models/parking_model.dart';
 import '../models/property_listing_model.dart';
 import '../models/society_model.dart';
 import '../models/staff_model.dart';
+import '../models/support_model.dart';
 import '../models/user_model.dart';
 import 'ai_service.dart';
 import 'api_client.dart';
@@ -50,6 +51,10 @@ class SocietyState extends ChangeNotifier {
   List<StaffMemberModel> _remoteStaff = const [];
   List<DomesticWorkerModel> _remoteDomesticWorkers = const [];
   List<EmergencyContactModel> _remoteEmergencyContacts = const [];
+  List<SupportIssueModel> _remoteSupportIssues = const [];
+  List<VoiceMessageModel> _remoteVoiceMessages = const [];
+  final List<SupportIssueModel> _localSupportIssues = [];
+  final List<VoiceMessageModel> _localVoiceMessages = [];
   List<UserModel> _remoteResidents = const [];
   List<UserModel> _remoteCommitteeMembers = const [];
   List<UserModel> _remoteCommitteeApplicants = const [];
@@ -200,6 +205,14 @@ class SocietyState extends ChangeNotifier {
   List<EmergencyContactModel> get emergencyContacts => _remoteSessionActive
       ? _remoteEmergencyContacts
       : _backend.getEmergencyContacts(_actorId);
+
+  List<SupportIssueModel> get supportIssues => _remoteSessionActive
+      ? List.unmodifiable(_remoteSupportIssues)
+      : List.unmodifiable(_localSupportIssues);
+
+  List<VoiceMessageModel> get voiceMessages => _remoteSessionActive
+      ? List.unmodifiable(_remoteVoiceMessages)
+      : List.unmodifiable(_localVoiceMessages);
 
   List<ChatMessageModel> get chatMessages => _remoteSessionActive
       ? List.unmodifiable(_remoteAiChat)
@@ -834,6 +847,8 @@ class SocietyState extends ChangeNotifier {
     _remoteStaff = const [];
     _remoteDomesticWorkers = const [];
     _remoteEmergencyContacts = const [];
+    _remoteSupportIssues = const [];
+    _remoteVoiceMessages = const [];
     _remoteResidents = const [];
     _remoteCommitteeMembers = const [];
     _remoteCommitteeApplicants = const [];
@@ -890,6 +905,8 @@ class SocietyState extends ChangeNotifier {
         _apiClient.listCommitteeApplicants()
       else
         Future.value(<Map<String, dynamic>>[]),
+      _apiClient.listSupportIssues(),
+      _apiClient.listVoiceMessages(),
     ];
     final res = await Future.wait(futures);
     _remoteAnnouncements = (res[0] as List<Map<String, dynamic>>)
@@ -937,6 +954,12 @@ class SocietyState extends ChangeNotifier {
           .map(RemoteMappers.parseUser)
           .toList();
     }
+    _remoteSupportIssues = (res[17] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseSupportIssue)
+        .toList();
+    _remoteVoiceMessages = (res[18] as List<Map<String, dynamic>>)
+        .map(RemoteMappers.parseVoiceMessage)
+        .toList();
     notifyListeners();
   }
 
@@ -1979,6 +2002,148 @@ class SocietyState extends ChangeNotifier {
       return;
     }
     _backend.clearAiChat(_actorId);
+    notifyListeners();
+  }
+
+  // -------------------- HELP & SUPPORT + VOICE MESSAGES --------------------
+
+  Future<void> refreshSupportData() async {
+    if (!_remoteSessionActive) return;
+    final res = await Future.wait([
+      _apiClient.listSupportIssues(),
+      _apiClient.listVoiceMessages(),
+    ]);
+    _remoteSupportIssues =
+        res[0].map(RemoteMappers.parseSupportIssue).toList();
+    _remoteVoiceMessages =
+        res[1].map(RemoteMappers.parseVoiceMessage).toList();
+    notifyListeners();
+  }
+
+  Future<SupportIssueModel> createSupportIssue({
+    required String category,
+    required String subject,
+    required String description,
+    String priority = 'medium',
+  }) async {
+    if (_remoteSessionActive) {
+      final raw = await _apiClient.createSupportIssue({
+        'category': category,
+        'subject': subject,
+        'description': description,
+        'priority': priority,
+      });
+      final created = RemoteMappers.parseSupportIssue(raw);
+      _remoteSupportIssues = [created, ..._remoteSupportIssues];
+      notifyListeners();
+      return created;
+    }
+    final now = DateTime.now();
+    final created = SupportIssueModel(
+      id: 'sup_${now.millisecondsSinceEpoch}',
+      societyId: currentSociety?.id ?? AppConstants.defaultSocietyId,
+      userId: _actorId ?? '',
+      userName: currentUser?.name ?? 'Resident',
+      flatNumber: currentUser?.flatNumber ?? '',
+      category: category,
+      subject: subject,
+      description: description,
+      priority: priority,
+      status: SupportIssueStatus.open,
+      createdAt: now,
+      updatedAt: now,
+    );
+    _localSupportIssues.insert(0, created);
+    notifyListeners();
+    return created;
+  }
+
+  Future<SupportIssueModel> updateSupportIssueStatus({
+    required String issueId,
+    required SupportIssueStatus status,
+    String? resolutionNote,
+  }) async {
+    if (_remoteSessionActive) {
+      final raw = await _apiClient.updateSupportIssue(issueId, {
+        'status': status.wireValue,
+        'resolutionNote': resolutionNote,
+      });
+      final updated = RemoteMappers.parseSupportIssue(raw);
+      _remoteSupportIssues = _remoteSupportIssues
+          .map((item) => item.id == issueId ? updated : item)
+          .toList();
+      notifyListeners();
+      return updated;
+    }
+    final idx = _localSupportIssues.indexWhere((i) => i.id == issueId);
+    if (idx < 0) {
+      throw StateError('Support issue not found.');
+    }
+    final updated = _localSupportIssues[idx].copyWith(
+      status: status,
+      resolutionNote: resolutionNote,
+      updatedAt: DateTime.now(),
+    );
+    _localSupportIssues[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  Future<VoiceMessageModel> submitVoiceMessage({
+    required String title,
+    required String transcript,
+    String roomId = 'general',
+    String recipientScope = 'society',
+    int durationSeconds = 0,
+    String? audioBase64,
+    String mimeType = 'audio/m4a',
+  }) async {
+    if (_remoteSessionActive) {
+      final raw = await _apiClient.createVoiceMessage({
+        'roomId': roomId,
+        'recipientScope': recipientScope,
+        'title': title,
+        'transcript': transcript,
+        'audioBase64': audioBase64,
+        'mimeType': mimeType,
+        'durationSeconds': durationSeconds,
+      });
+      final created = RemoteMappers.parseVoiceMessage(raw);
+      _remoteVoiceMessages = [created, ..._remoteVoiceMessages];
+      notifyListeners();
+      return created;
+    }
+    final now = DateTime.now();
+    final created = VoiceMessageModel(
+      id: 'vmsg_${now.millisecondsSinceEpoch}',
+      societyId: currentSociety?.id ?? AppConstants.defaultSocietyId,
+      senderId: _actorId ?? '',
+      senderName: currentUser?.name ?? 'Resident',
+      senderRole: currentUser?.role.name ?? 'resident',
+      flatNumber: currentUser?.flatNumber ?? '',
+      roomId: roomId,
+      recipientScope: recipientScope,
+      title: title,
+      transcript: transcript,
+      audioBase64: audioBase64,
+      mimeType: mimeType,
+      durationSeconds: durationSeconds,
+      createdAt: now,
+    );
+    _localVoiceMessages.insert(0, created);
+    notifyListeners();
+    return created;
+  }
+
+  Future<void> deleteVoiceMessage(String messageId) async {
+    if (_remoteSessionActive) {
+      await _apiClient.deleteVoiceMessage(messageId);
+      _remoteVoiceMessages =
+          _remoteVoiceMessages.where((m) => m.id != messageId).toList();
+      notifyListeners();
+      return;
+    }
+    _localVoiceMessages.removeWhere((m) => m.id == messageId);
     notifyListeners();
   }
 

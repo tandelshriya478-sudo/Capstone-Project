@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 /// Application-wide constants and future backend integration placeholders.
 ///
@@ -48,6 +49,8 @@ class AppConstants {
   static const String colStaff = 'society_staff';
   static const String colDomesticWorkers = 'domestic_workers';
   static const String colEmergencyContacts = 'emergency_contacts';
+  static const String colSupportIssues = 'support_issues';
+  static const String colVoiceMessages = 'voice_messages';
 
   // Firebase Storage buckets / paths
   static const String storageDocumentsPath = 'society_documents/';
@@ -76,6 +79,9 @@ class AppConstants {
       final scheme = Uri.base.scheme == 'https' ? 'https' : 'http';
       return '$scheme://$host:8000';
     }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8000';
+    }
     return 'http://127.0.0.1:8000';
   }
   static String get aiBaseUrlPlaceholder => apiBaseUrl;
@@ -93,6 +99,8 @@ class AppConstants {
   static const String apiEvents = '/api/v1/events';
   static const String apiDocuments = '/api/v1/documents';
   static const String apiNotifications = '/api/v1/notifications';
+  static const String apiSupportIssues = '/api/v1/support/issues';
+  static const String apiSupportVoiceMessages = '/api/v1/support/voice-messages';
   static const String apiAnalyticsSummary = '/api/v1/analytics/summary';
   static const String aiChatbotEndpoint = '/api/v1/ai/chat';
   static const String aiDocSearchEndpoint = '/api/v1/ai/documents/search';
